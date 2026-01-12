@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 11%;
+    --foreground: 220 14% 91%;
+
+    --card: 221 39% 11%;
+    --card-foreground: 220 14% 91%;
+
+    --popover: 221 39% 11%;
+    --popover-foreground: 220 14% 91%;
+
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 11%;
+
+    --secondary: 215 28% 17%;
+    --secondary-foreground: 220 14% 91%;
+
+    --muted: 215 28% 17%;
+    --muted-foreground: 218 11% 65%;
+
+    --accent: 217 91% 60%;
+    --accent-foreground: 220 14% 91%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 220 14% 91%;
+
+    --border: 215 28% 17%;
+    --input: 215 28% 17%;
+    --ring: 217 91% 60%;
+
+    --radius: 0.75rem;
+
+    /* SKILLTWIN Custom Tokens */
+    --ready: 173 80% 40%;
+    --caution: 38 92% 50%;
+    --warning: 0 84% 60%;
+    --insight: 217 91% 60%;
+
+    --sidebar-background: 222 47% 9%;
+    --sidebar-foreground: 220 14% 91%;
+    --sidebar-primary: 217 91% 60%;
+    --sidebar-primary-foreground: 222 47% 11%;
+    --sidebar-accent: 215 28% 17%;
+    --sidebar-accent-foreground: 220 14% 91%;
+    --sidebar-border: 215 28% 17%;
+    --sidebar-ring: 217 91% 60%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .card-surface {
+    @apply bg-card border border-border rounded-xl;
+  }
+
+  .metric-card {
+    @apply card-surface p-6 transition-all duration-200 hover:border-primary/30;
+  }
+
+  .insight-container {
+    @apply bg-primary/10 border border-primary/20 rounded-xl p-4;
+  }
+
+  .risk-badge {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium;
+  }
+
+  .risk-low {
+    @apply bg-ready/15 text-ready border border-ready/30;
+  }
+
+  .risk-medium {
+    @apply bg-caution/15 text-caution border border-caution/30;
+  }
+
+  .risk-high {
+    @apply bg-warning/15 text-warning border border-warning/30;
+  }
+
+  .progress-bar {
+    @apply h-2 rounded-full bg-secondary overflow-hidden;
+  }
+
+  .progress-fill {
+    @apply h-full rounded-full transition-all duration-500 ease-out;
+  }
+
+  .nav-item {
+    @apply flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground transition-all duration-200 hover:bg-secondary hover:text-foreground;
+  }
+
+  .nav-item-active {
+    @apply bg-primary/10 text-primary border-l-2 border-primary;
+  }
+}
+
+@layer utilities {
+  .text-ready {
+    color: hsl(var(--ready));
+  }
+
+  .text-caution {
+    color: hsl(var(--caution));
+  }
+
+  .text-warning {
+    color: hsl(var(--warning));
+  }
+
+  .bg-ready {
+    background-color: hsl(var(--ready));
+  }
+
+  .bg-caution {
+    background-color: hsl(var(--caution));
+  }
+
+  .bg-warning {
+    background-color: hsl(var(--warning));
+  }
+
+  .border-ready {
+    border-color: hsl(var(--ready));
+  }
+
+  .border-caution {
+    border-color: hsl(var(--caution));
+  }
+
+  .border-warning {
+    border-color: hsl(var(--warning));
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 20px hsl(var(--primary) / 0.15);
+  }
+
+  .glow-ready {
+    box-shadow: 0 0 20px hsl(var(--ready) / 0.15);
+  }
+}

@@ -1,0 +1,192 @@
+import express from 'express';
+import Application from '../models/Application.model.js';
+import Job from '../models/Job.model.js';
+import geminiService from '../services/gemini.service.js';
+
+const router = express.Router();
+
+// Apply for a job (student)
+router.post('/apply', async (req, res) => {
+  try {
+    const { applicantId, jobId, coverLetter, applicantProfile } = req.body;
+    
+    // Check if already applied
+    const existingApplication = await Application.findOne({ applicantId, jobId });
+    if (existingApplication) {
+      return res.status(400).json({ error: 'Already applied to this job' });
+    }
+    
+    // Get job details
+    const job = await Job.findById(jobId);
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    
+    if (job.status !== 'active') {
+      return res.status(400).json({ error: 'Job is no longer accepting applications' });
+    }
+
+    // Calculate AI score based on skill match (simplified)
+    let aiInsights = {
+      skillMatch: 0,
+      overallScore: 0,
+      strengths: [],
+      gaps: [],
+      recommendation: 'review',
+      confidence: 50
+    };
+
+    if (applicantProfile?.skills && job.requiredSkills.length > 0) {
+      const applicantSkills = applicantProfile.skills.map(s => s.toLowerCase());
+      const requiredSkills = job.requiredSkills.map(s => s.toLowerCase());
+      
+      const matchedSkills = requiredSkills.filter(req => 
+        applicantSkills.some(app => app.includes(req) || req.includes(app))
+      );
+      
+      const matchPercentage = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+      
+      aiInsights = {
+        skillMatch: matchPercentage,
+        overallScore: matchPercentage,
+        strengths: matchedSkills.map(s => `Strong in ${s}`),
+        gaps: requiredSkills.filter(s => !matchedSkills.includes(s)).map(s => `Missing: ${s}`),
+        recommendation: matchPercentage >= 70 ? 'select' : matchPercentage >= 50 ? 'review' : 'reject',
+        confidence: Math.min(matchPercentage + 20, 90)
+      };
+    }
+
+    // Create application
+    const application = new Application({
+      applicantId,
+      jobId,
+      coverLetter,
+      status: 'pending',
+      statusHistory: [{
+        status: 'pending',
+        timestamp: new Date(),
+        note: 'Application submitted'
+      }],
+      aiInsights,
+      appliedAt: new Date()
+    });
+
+    await application.save();
+
+    // Update job applicant count
+    await Job.findByIdAndUpdate(jobId, { $inc: { applicantCount: 1 } });
+
+    res.status(201).json(application);
+  } catch (error) {
+    console.error('Apply error:', error);
+    res.status(500).json({ error: 'Failed to submit application' });
+  }
+});
+
+// Get applications for a student
+router.get('/student/:applicantId', async (req, res) => {
+  try {
+    const applications = await Application.find({ applicantId: req.params.applicantId })
+      .populate('jobId')
+      .sort({ appliedAt: -1 });
+
+    res.json(applications);
+  } catch (error) {
+    console.error('Get student applications error:', error);
+    res.status(500).json({ error: 'Failed to fetch applications' });
+  }
+});
+
+// Get applications for a job (recruiter)
+router.get('/job/:jobId', async (req, res) => {
+  try {
+    const applications = await Application.find({ jobId: req.params.jobId })
+      .populate('applicantId', 'name email')
+      .sort({ 'aiInsights.overallScore': -1 });
+
+    res.json(applications);
+  } catch (error) {
+    console.error('Get job applications error:', error);
+    res.status(500).json({ error: 'Failed to fetch applications' });
+  }
+});
+
+// Update application status (recruiter)
+router.put('/:id/status', async (req, res) => {
+  try {
+    const { status, note, changedBy } = req.body;
+    
+    const application = await Application.findById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+
+    application.status = status;
+    application.statusHistory.push({
+      status,
+      timestamp: new Date(),
+      note,
+      changedBy
+    });
+    
+    if (['selected', 'rejected'].includes(status)) {
+      application.reviewedAt = new Date();
+    }
+
+    await application.save();
+
+    res.json(application);
+  } catch (error) {
+    console.error('Update status error:', error);
+    res.status(500).json({ error: 'Failed to update status' });
+  }
+});
+
+// Get all applications for recruiter (across all their jobs)
+router.get('/recruiter/:recruiterId', async (req, res) => {
+  try {
+    const jobs = await Job.find({ recruiterId: req.params.recruiterId });
+    const jobIds = jobs.map(j => j._id);
+    
+    const applications = await Application.find({ jobId: { $in: jobIds } })
+      .populate('jobId')
+      .populate('applicantId', 'name email')
+      .sort({ appliedAt: -1 });
+
+    res.json(applications);
+  } catch (error) {
+    console.error('Get recruiter applications error:', error);
+    res.status(500).json({ error: 'Failed to fetch applications' });
+  }
+});
+
+// Get recent applications for recruiter dashboard
+router.get('/recruiter/:recruiterId/recent', async (req, res) => {
+  try {
+    const jobs = await Job.find({ recruiterId: req.params.recruiterId });
+    const jobIds = jobs.map(j => j._id);
+    
+    const applications = await Application.find({ jobId: { $in: jobIds } })
+      .populate('jobId', 'title')
+      .populate('applicantId', 'name email')
+      .sort({ appliedAt: -1 })
+      .limit(10);
+
+    const formatted = applications.map(app => ({
+      id: app._id,
+      applicantName: app.applicantId?.name || 'Unknown',
+      applicantEmail: app.applicantId?.email || '',
+      jobTitle: app.jobId?.title || 'Unknown Job',
+      status: app.status,
+      score: app.aiInsights?.overallScore || 0,
+      appliedAt: app.appliedAt
+    }));
+
+    res.json(formatted);
+  } catch (error) {
+    console.error('Get recent applications error:', error);
+    res.status(500).json({ error: 'Failed to fetch recent applications' });
+  }
+});
+
+export default router;
