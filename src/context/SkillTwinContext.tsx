@@ -268,12 +268,28 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
     await initializeData();
   }, []);
 
+  // Helper to set robot message (defined early to avoid dependency issues)
+  const sendRobotMessage = useCallback((text: string, type: AIMessage["type"]) => {
+    const newMessage: AIMessage = {
+      id: Date.now().toString(),
+      text,
+      type,
+      timestamp: new Date(),
+    };
+    setCurrentMessage(newMessage);
+    setIsRobotSpeaking(true);
+    
+    // Auto-stop speaking after message duration
+    const duration = Math.max(3000, text.length * 50);
+    setTimeout(() => setIsRobotSpeaking(false), duration);
+  }, []);
+
   const refreshSkills = useCallback(async () => {
     if (!user?._id) return;
     
     try {
       setIsLoading(true);
-      setRobotMessageInternal("🔄 Synchronizing AI context from database and regenerating insights with fresh data...", "insight");
+      sendRobotMessage("🔄 Synchronizing AI context from database and regenerating insights with fresh data...", "insight");
       setRobotMood("thinking");
       
       // Step 1: Fetch latest skills data from database
@@ -298,13 +314,13 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
         const insightsResponse = await aiApi.getInsights(user._id);
         if (insightsResponse.insights?.length > 0) {
           const latestInsight = insightsResponse.insights[0];
-          setRobotMessageInternal(latestInsight, "insight");
+          sendRobotMessage(latestInsight, "insight");
           setRobotMood("happy");
           console.log('✅ AI insights regenerated with fresh data');
         }
       } catch (insightErr) {
         console.warn('AI insights generation skipped:', insightErr);
-        setRobotMessageInternal(
+        sendRobotMessage(
           `✨ Data refreshed! Your readiness is ${result.readinessScore}%. All ${skillsData.length} skills synchronized from database.`,
           "insight"
         );
@@ -313,12 +329,12 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
       
     } catch (err) {
       console.error('Failed to refresh skills:', err);
-      setRobotMessageInternal("❌ Failed to refresh data. Please check your connection and try again.", "insight");
+      sendRobotMessage("❌ Failed to refresh data. Please check your connection and try again.", "insight");
       setRobotMood("confused");
     } finally {
       setIsLoading(false);
     }
-  }, [user?._id, setRobotMessageInternal, setRobotMood]);
+  }, [user?._id, sendRobotMessage]);
 
   const refreshRoadmap = useCallback(async () => {
     if (!user?._id) return;
@@ -348,23 +364,12 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const setRobotMessageInternal = useCallback((text: string, type: AIMessage["type"]) => {
-    const newMessage: AIMessage = {
-      id: Date.now().toString(),
-      text,
-      type,
-      timestamp: new Date(),
-    };
-    setCurrentMessage(newMessage);
-    setIsRobotSpeaking(true);
-    
-    // Auto-stop speaking after message duration
-    const duration = Math.max(3000, text.length * 50);
-    setTimeout(() => setIsRobotSpeaking(false), duration);
-  }, []);
+    sendRobotMessage(text, type);
+  }, [sendRobotMessage]);
 
   const setRobotMessage = useCallback((text: string, type: AIMessage["type"]) => {
-    setRobotMessageInternal(text, type);
-  }, [setRobotMessageInternal]);
+    sendRobotMessage(text, type);
+  }, [sendRobotMessage]);
 
   const practiceSkill = useCallback(async (
     skillId: string, 
