@@ -643,24 +643,26 @@ const Practice = () => {
                 </div>
               )}
               
-              {/* Hints */}
+              {/* Hints - Collapsed by default */}
               {challenge.hints && challenge.hints.length > 0 && (
-                <div>
+                <div className="border-t border-border pt-4">
                   <Button 
                     variant="ghost" 
                     size="sm" 
                     onClick={showNextHint}
                     disabled={currentHintIndex >= challenge.hints.length}
+                    className="text-caution hover:text-caution"
                   >
                     <Lightbulb className="w-4 h-4 mr-2" />
-                    {showHint ? 'Next Hint' : 'Show Hint'} ({currentHintIndex}/{challenge.hints.length})
+                    {showHint ? `Show Next Hint (${currentHintIndex}/${challenge.hints.length})` : `Need a Hint? (${challenge.hints.length} available)`}
                   </Button>
                   
-                  {showHint && (
-                    <div className="mt-2 p-3 rounded-lg bg-caution/10 border border-caution/20">
+                  {showHint && currentHintIndex > 0 && (
+                    <div className="mt-3 p-4 rounded-lg bg-caution/10 border border-caution/20 space-y-2">
                       {challenge.hints.slice(0, currentHintIndex).map((hint, i) => (
-                        <p key={i} className="text-sm text-foreground">
-                          <span className="font-medium">Hint {i + 1}:</span> {hint}
+                        <p key={i} className="text-sm text-foreground flex gap-2">
+                          <Lightbulb className="w-4 h-4 text-caution flex-shrink-0 mt-0.5" />
+                          {hint}
                         </p>
                       ))}
                     </div>
@@ -668,18 +670,21 @@ const Practice = () => {
                 </div>
               )}
               
-              {/* Test cases for coding */}
+              {/* Test cases for coding - Show only first 2 */}
               {challenge.type === 'coding' && challenge.testCases && (
                 <div>
-                  <h3 className="text-sm font-medium text-foreground mb-2">Test Cases</h3>
+                  <h3 className="text-sm font-medium text-foreground mb-2">Sample Test Cases</h3>
                   <div className="space-y-2">
-                    {challenge.testCases.map((tc, i) => (
+                    {challenge.testCases.slice(0, 2).map((tc, i) => (
                       <div key={i} className="p-3 rounded-lg bg-muted/50 font-mono text-sm">
                         <div><span className="text-muted-foreground">Input:</span> {tc.input}</div>
                         <div><span className="text-muted-foreground">Expected:</span> {tc.expectedOutput}</div>
                       </div>
                     ))}
                   </div>
+                  {challenge.testCases.length > 2 && (
+                    <p className="text-xs text-muted-foreground mt-2">+{challenge.testCases.length - 2} more test case(s) will be checked</p>
+                  )}
                 </div>
               )}
             </div>
@@ -690,11 +695,8 @@ const Practice = () => {
                 <>
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-medium text-foreground">Your Solution</h3>
-                    <span className="text-xs px-2 py-1 rounded bg-primary/15 text-primary font-mono">
-                      {editorLanguage.toUpperCase()}
-                    </span>
                   </div>
-                  <div className="h-[400px] rounded-lg overflow-hidden border border-border">
+                  <div className="h-[450px] rounded-lg overflow-hidden border border-border">
                     <Editor
                       height="100%"
                       language={editorLanguage}
