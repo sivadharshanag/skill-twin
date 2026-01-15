@@ -1,4 +1,7 @@
 // API Configuration
+import { handleApiError, retryAsync, AppError } from '@/utils/errorHandler';
+import { isValidDate, isFutureDate, sanitizeDate, validatePracticeSession, validateSkillData } from '@/utils/validation';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
 // Helper function to get auth token
@@ -20,26 +23,44 @@ const getHeaders = (): HeadersInit => {
   return headers;
 };
 
-// Helper function for API requests with auth
+// Helper function for API requests with auth and error handling
 export const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...getHeaders(),
-      ...options.headers,
-    },
-  });
-  
-  // Handle unauthorized responses
-  if (response.status === 401) {
-    localStorage.removeItem('skilltwin_token');
-    if (window.location.pathname !== '/login') {
-      window.location.href = '/login';
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        ...getHeaders(),
+        ...options.headers,
+      },
+    });
+    
+    // Handle unauthorized responses
+    if (response.status === 401) {
+      localStorage.removeItem('skilltwin_token');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+      throw new Error('Unauthorized - please login again');
     }
-    throw new Error('Unauthorized - please login again');
+    
+    // Handle other HTTP errors
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw {
+        response: {
+          status: response.status,
+          data: errorData,
+        },
+        message: errorData.message || `HTTP ${response.status}: ${response.statusText}`,
+      };
+    }
+    
+    return response;
+  } catch (error) {
+    // Transform and throw standardized error
+    const appError = handleApiError(error);
+    throw appError;
   }
-  
-  return response;
 };
 
 // Types

@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { SkillTwinProvider } from "@/context/SkillTwinContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
+import ErrorBoundary from "@/components/shared/ErrorBoundary";
 // Student Pages
 import Overview from "./pages/Overview";
 import SkillTwin from "./pages/SkillTwin";
@@ -37,7 +38,15 @@ import JobManagement from "./pages/recruiter/JobManagement";
 import ApplicationsReview from "./pages/recruiter/ApplicationsReview";
 import RecruiterProfilePage from "./pages/recruiter/RecruiterProfilePage";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 2,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -184,16 +193,30 @@ const AppRoutes = () => (
 );
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <ThemeProvider>
-      <AuthProvider>
-        <SkillTwinProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <BrowserRouter>
-              <AppRoutes />
-            </BrowserRouter>
+  <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <AuthProvider>
+            <ErrorBoundary>
+              <SkillTwinProvider>
+                <TooltipProvider>
+                  <Toaster />
+                  <Sonner />
+                  <BrowserRouter>
+                    <ErrorBoundary>
+                      <AppRoutes />
+                    </ErrorBoundary>
+                  </BrowserRouter>
+                </TooltipProvider>
+              </SkillTwinProvider>
+            </ErrorBoundary>
+          </AuthProvider>
+        </ErrorBoundary>
+      </ThemeProvider>
+    </QueryClientProvider>
+  </ErrorBoundary>
+);
           </TooltipProvider>
         </SkillTwinProvider>
       </AuthProvider>

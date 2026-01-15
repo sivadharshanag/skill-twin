@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticate } from '../middleware/auth.js';
+import { validatePracticeRequest, validateDates, validatePercentages, sanitizeStrings } from '../middleware/validate.js';
 import User from '../models/User.model.js';
 import Skill from '../models/Skill.model.js';
 import Activity from '../models/Activity.model.js';
@@ -142,19 +143,34 @@ router.post('/submit', authenticate, async (req, res) => {
 });
 
 // Complete a practice session
-router.post('/complete', authenticate, async (req, res) => {
+router.post('/complete', authenticate, sanitizeStrings, validateDates, validatePercentages, async (req, res) => {
   try {
     const { skillName, duration, correctAnswers, totalChallenges, mode, sessionId } = req.body;
+    
+    // Validation
+    if (!skillName) {
+      return res.status(400).json({
+        success: false,
+        error: 'Skill name is required'
+      });
+    }
+    
+    if (duration && (duration < 0 || duration > 480)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Duration must be between 0 and 480 minutes'
+      });
+    }
     
     // Use centralized practice service to process results
     const result = await practiceService.processPracticeResult(
       req.user.userId,
       skillName,
       {
-        correctCount: correctAnswers,
-        totalCount: totalChallenges,
-        duration,
-        mode
+        correctCount: correctAnswers || 0,
+        totalCount: totalChallenges || 0,
+        duration: duration || 0,
+        mode: mode || 'practice'
       }
     );
     
@@ -164,7 +180,11 @@ router.post('/complete', authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error('Error completing practice:', error);
-    res.status(500).json({ message: 'Error completing practice', error: error.message });
+    res.status(500).json({ 
+      success: false,
+      message: 'Error completing practice', 
+      error: error.message 
+    });
   }
 });
 
