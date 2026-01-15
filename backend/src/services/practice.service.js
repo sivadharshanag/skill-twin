@@ -1,10 +1,13 @@
 import Skill from '../models/Skill.model.js';
 import User from '../models/User.model.js';
 import Activity from '../models/Activity.model.js';
+import aiContextSyncService from './aiContextSync.service.js';
 
 /**
  * Centralized Practice Service
  * Handles all practice result processing and skill updates
+ * 
+ * DUAL STORAGE: Updates both Skill collection AND AI context
  */
 
 /**
@@ -221,6 +224,20 @@ export const processPracticeResult = async (userId, skillName, result) => {
   
   // Generate AI feedback
   const aiFeedback = generateAIFeedback(skill, previousValues, actualImprovements, performance, correctCount, totalCount);
+  
+  // DUAL STORAGE: Sync to AI Context (async, non-blocking)
+  aiContextSyncService.syncPractice(userId).catch(err => {
+    console.error('Failed to sync practice to AI context:', err);
+    // Don't throw - this is secondary storage
+  });
+  
+  // Also sync skills and readiness
+  aiContextSyncService.syncSkills(userId).catch(err => {
+    console.error('Failed to sync skills to AI context:', err);
+  });
+  aiContextSyncService.syncReadiness(userId).catch(err => {
+    console.error('Failed to sync readiness to AI context:', err);
+  });
   
   // Return complete result
   return {

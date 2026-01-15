@@ -1,6 +1,8 @@
 import express from 'express';
 import geminiService from '../services/gemini.service.js';
 import githubService from '../services/github.service.js';
+import UserAIContext from '../models/UserAIContext.model.js';
+import aiContextSyncService from '../services/aiContextSync.service.js';
 import { validate, chatSchema } from '../middleware/validation.js';
 import { authenticate } from '../middleware/auth.js';
 
@@ -192,9 +194,11 @@ router.post('/leetcode/analyze', async (req, res) => {
 });
 
 // Chat with Skill Twin Robot (for voice interaction)
-router.post('/chat', async (req, res) => {
+// NOW USES AI CONTEXT for better responses!
+router.post('/chat', authenticate, async (req, res) => {
   try {
-    const { message, skills, readinessScore, context } = req.body;
+    const { message, context } = req.body;
+    const userId = req.user.userId;
     
     if (!message) {
       return res.status(400).json({ 
@@ -203,18 +207,31 @@ router.post('/chat', async (req, res) => {
       });
     }
 
-    // Build context for AI
-    const skillsSummary = skills?.map(s => `${s.name}: ${s.mastery}% mastery, ${s.status} status`).join(', ') || 'No skills yet';
-    const prompt = `You are a friendly AI Skill Twin robot assistant. The user is talking to you about their programming skills.
+    // Get AI context (single query, complete user picture)
+    let aiContext = await UserAIContext.findOne({ userId });
+    
+    // If doesn't exist or stale, sync it
+    if (!aiContext || aiContext.isStale()) {
+      console.log('🔄 AI context stale, refreshing before chat...');
+      await aiContextSyncService.fullSync(userId);
+      aiContext = await UserAIContext.findOne({ userId });
+    }
 
-Current user stats:
-- Readiness Score: ${readinessScore || 0}%
-- Skills: ${skillsSummary}
-${context ? `\nAdditional context: ${context}` : ''}
+    // Record this question for continuity
+    await aiContextSyncService.recordAIQuestion(userId, message, context || 'chat');
 
-User said: "${message}"
+    // Build prompt with COMPLETE user context
+    const prompt = `You are a friendly AI Skill Twin robot assistant. You have complete knowledge of the user's learning journey.
 
-Respond in a friendly, encouraging, and concise way (2-3 sentences max). Focus on their skills and provide actionable advice when relevant. Be conversational and supportive.`;
+${aiContext ? aiContext.aiPromptContext : 'No user context available yet.'}
+
+Recent questions from user:
+${aiContext?.aiInteractions?.recentQuestions?.slice(-3).map(q => `- ${q.question}`).join('\n') || 'First question'}
+
+User just asked: "${message}"
+${context ? `\nContext: They are on the ${context} page` : ''}
+
+Respond in a friendly, encouraging, and concise way (2-3 sentences max). Be specific using their actual data. Provide actionable advice when relevant. Be conversational and supportive.`;
 
     try {
       const response = await geminiService.generateText(prompt);
@@ -224,17 +241,14 @@ Respond in a friendly, encouraging, and concise way (2-3 sentences max). Focus o
       });
     } catch (aiError) {
       // Fallback responses when API quota is exhausted
-      console.log('AI quota exhausted, using fallback response');
-      
-      const weakSkills = skills?.filter(s => s.status === 'weak') || [];
-      const strongSkills = skills?.filter(s => s.status === 'strong') || [];
+      console.log('AI quota exhausted, using context-aware fallback');
       
       const fallbackResponses = [
-        `Great question! With your readiness at ${readinessScore || 0}%, I'd suggest focusing on consistent daily practice. ${weakSkills.length > 0 ? `Your ${weakSkills[0]?.name} could use some attention!` : 'Keep up the great work!'}`,
-        `I'm here to help! ${strongSkills.length > 0 ? `You're doing great with ${strongSkills[0]?.name}!` : ''} Remember, small daily improvements lead to big results.`,
-        `That's the spirit! Practice makes perfect. ${weakSkills.length > 0 ? `Consider spending 20 minutes on ${weakSkills[0]?.name} today.` : 'Try challenging yourself with harder problems!'}`,
-        `You're on the right track! Your dedication to improvement is admirable. Keep pushing forward and you'll reach your goals!`,
-        `I believe in you! Every expert was once a beginner. Focus on one skill at a time and celebrate small wins.`
+        `Great question! ${aiContext?.readiness?.score ? `With your readiness at ${aiContext.readiness.score}%` : 'I see'} you're making progress. ${aiContext?.skills?.weakestSkills?.[0] ? `Consider focusing on ${aiContext.skills.weakestSkills[0]} today!` : 'Keep up the great work!'}`,
+        `I'm here to help! ${aiContext?.skills?.topSkills?.[0] ? `You're doing great with ${aiContext.skills.topSkills[0]}!` : ''} Remember, small daily improvements lead to big results.`,
+        `That's the spirit! ${aiContext?.practice?.currentStreak > 0 ? `Your ${aiContext.practice.currentStreak}-day streak shows dedication!` : 'Start a practice streak today!'} Keep pushing forward!`,
+        `You're on the right track! ${aiContext?.velocity?.learningPace ? `Your ${aiContext.velocity.learningPace} learning pace is ${aiContext.velocity.learningPace === 'fast' ? 'impressive' : 'steady'}.` : ''} Keep it up!`,
+        `I believe in you! ${aiContext?.readiness?.interviewReady ? 'You\'re interview ready!' : 'Every practice session brings you closer to your goal.'}`
       ];
       
       const randomResponse = fallbackResponses[Math.floor(Math.random() * fallbackResponses.length)];
