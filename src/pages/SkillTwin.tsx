@@ -760,33 +760,33 @@ const SkillTwin = () => {
                 </Button>
               </div>
             </div>
-            
-            {/* Show All / Show Less Toggle */}
-            {activeSkills.length > 6 && (
-              <div className="flex justify-center">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setShowAllActiveSkills(!showAllActiveSkills)}
-                  className="gap-2"
-                >
-                  {showAllActiveSkills ? (
-                    <>
-                      <ChevronRight className="w-4 h-4 rotate-90" />
-                      Show Less
-                    </>
-                  ) : (
-                    <>
-                      <ChevronRight className="w-4 h-4 -rotate-90" />
-                      Show All {activeSkills.length} Skills
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
           ))}
-            </div>
-          </>
+        </div>
+        
+        {/* Show All / Show Less Toggle */}
+        {activeSkills.length > 6 && (
+          <div className="flex justify-center mt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowAllActiveSkills(!showAllActiveSkills)}
+              className="gap-2"
+            >
+              {showAllActiveSkills ? (
+                <>
+                  <ChevronRight className="w-4 h-4 rotate-90" />
+                  Show Less
+                </>
+              ) : (
+                <>
+                  <ChevronRight className="w-4 h-4 -rotate-90" />
+                  Show All {activeSkills.length} Skills
+                </>
+              )}
+            </Button>
+          </div>
         )}
+      </>
+    )}
 
         {/* Not Started Skills - Collapsed Minimal Cards */}
         {notStartedSkills.length > 0 && (
