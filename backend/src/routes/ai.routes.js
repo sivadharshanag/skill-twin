@@ -25,15 +25,34 @@ setInterval(() => {
 }, 60 * 60 * 1000);
 
 // Generate skill insights
-router.post('/insights', async (req, res) => {
+// NOW USES AI CONTEXT for comprehensive analysis!
+router.post('/insights', authenticate, async (req, res) => {
   try {
-    const { skills, readinessScore, weakestSkill, strongestSkill } = req.body;
+    const userId = req.user.userId;
     
+    // Get comprehensive AI context (single query)
+    let aiContext = await UserAIContext.findOne({ userId });
+    
+    // Sync if stale or missing
+    if (!aiContext || aiContext.isStale()) {
+      console.log('🔄 Syncing AI context for insights generation...');
+      await aiContextSyncService.fullSync(userId);
+      aiContext = await UserAIContext.findOne({ userId });
+    }
+    
+    if (!aiContext) {
+      return res.status(404).json({
+        success: false,
+        error: 'User context not found'
+      });
+    }
+    
+    // Generate insights using complete user context
     const insights = await geminiService.generateSkillInsights(
-      skills,
-      readinessScore,
-      weakestSkill,
-      strongestSkill
+      aiContext.skills.list,
+      aiContext.readiness.score,
+      aiContext.skills.weakestSkills?.[0],
+      aiContext.skills.topSkills?.[0]
     );
     
     res.json({ success: true, insights });

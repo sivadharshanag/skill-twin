@@ -5,6 +5,8 @@ import {
   skillsApi, 
   simulationsApi,
   roadmapApi,
+  aiContextApi,
+  aiApi,
   User, 
   Skill, 
   Simulation,
@@ -270,17 +272,53 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
     if (!user?._id) return;
     
     try {
+      setIsLoading(true);
+      setRobotMessageInternal("🔄 Synchronizing AI context from database and regenerating insights with fresh data...", "insight");
+      setRobotMood("thinking");
+      
+      // Step 1: Fetch latest skills data from database
       const skillsData = await skillsApi.getAll(user._id);
       setSkills(skillsData as unknown as SkillData[]);
       
-      // Recalculate readiness
+      // Step 2: Recalculate readiness scores
       const result = await userApi.recalculateReadiness(user._id);
       setReadinessScore(result.readinessScore);
       setRiskLevel(result.riskLevel as "low" | "medium" | "high");
+      
+      // Step 3: Force full AI context sync from all database collections
+      try {
+        const syncResponse = await aiContextApi.sync();
+        console.log('✅ AI context synced:', syncResponse.sections);
+      } catch (syncErr) {
+        console.warn('AI context sync failed, continuing...', syncErr);
+      }
+      
+      // Step 4: Regenerate AI insights using fresh context
+      try {
+        const insightsResponse = await aiApi.getInsights(user._id);
+        if (insightsResponse.insights?.length > 0) {
+          const latestInsight = insightsResponse.insights[0];
+          setRobotMessageInternal(latestInsight, "insight");
+          setRobotMood("happy");
+          console.log('✅ AI insights regenerated with fresh data');
+        }
+      } catch (insightErr) {
+        console.warn('AI insights generation skipped:', insightErr);
+        setRobotMessageInternal(
+          `✨ Data refreshed! Your readiness is ${result.readinessScore}%. All ${skillsData.length} skills synchronized from database.`,
+          "insight"
+        );
+        setRobotMood("happy");
+      }
+      
     } catch (err) {
       console.error('Failed to refresh skills:', err);
+      setRobotMessageInternal("❌ Failed to refresh data. Please check your connection and try again.", "insight");
+      setRobotMood("confused");
+    } finally {
+      setIsLoading(false);
     }
-  }, [user?._id]);
+  }, [user?._id, setRobotMessageInternal, setRobotMood]);
 
   const refreshRoadmap = useCallback(async () => {
     if (!user?._id) return;

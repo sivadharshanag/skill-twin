@@ -1627,3 +1627,41 @@ export const api = {
     return response.json();
   },
 };
+
+// AI Context API
+export const aiContextApi = {
+  // Get complete AI context (auto-refreshes if stale)
+  get: () =>
+    apiCall<{
+      success: boolean;
+      context: any;
+      lastUpdated: string;
+    }>('/ai-context'),
+
+  // Force full sync of AI context from all data sources
+  sync: () =>
+    apiCall<{
+      success: boolean;
+      message: string;
+      sections: string[];
+    }>('/ai-context/sync', {
+      method: 'POST',
+    }),
+
+  // Get formatted prompt string for AI
+  getPrompt: () =>
+    apiCall<{
+      success: boolean;
+      prompt: string;
+    }>('/ai-context/prompt'),
+
+  // Record AI question for continuity
+  recordQuestion: (question: string, context: string) =>
+    apiCall<{
+      success: boolean;
+      message: string;
+    }>('/ai-context/record-question', {
+      method: 'POST',
+      body: JSON.stringify({ question, context }),
+    }),
+};
