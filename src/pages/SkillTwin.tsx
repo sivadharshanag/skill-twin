@@ -227,9 +227,19 @@ const SkillTwin = () => {
   const avgConfidence = skills.length > 0 ? Math.round(skills.reduce((acc, s) => acc + s.confidence, 0) / skills.length) : 0;
   const avgRetention = skills.length > 0 ? Math.round(skills.reduce((acc, s) => acc + s.retention, 0) / skills.length) : 0;
 
-  // Filtered and sorted skills
+  // Separate active skills from not-started skills
+  const { activeSkills, notStartedSkills } = useMemo(() => {
+    // Active: has been practiced OR has mastery > 0
+    const active = skills.filter(s => s.lastPracticed || s.mastery > 0);
+    // Not started: never practiced AND mastery is 0
+    const notStarted = skills.filter(s => !s.lastPracticed && s.mastery === 0);
+    
+    return { activeSkills: active, notStartedSkills: notStarted };
+  }, [skills]);
+
+  // Filtered and sorted skills (only apply to active skills)
   const displayedSkills = useMemo(() => {
-    let filtered = skills;
+    let filtered = activeSkills;
     
     // Apply status filter
     if (filterStatus !== "all") {
@@ -259,7 +269,7 @@ const SkillTwin = () => {
     });
     
     return sorted;
-  }, [skills, filterStatus, sortBy]);
+  }, [activeSkills, filterStatus, sortBy]);
 
   // Generate dynamic AI insight based on current state
   const weakestSkill = skills.length > 0 ? skills.reduce((weakest, skill) => {
@@ -552,38 +562,6 @@ const SkillTwin = () => {
           />
         )}
 
-        {/* Quick Practice Section */}
-        <div className="card-surface p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Zap className="w-5 h-5 text-caution" />
-              <h3 className="text-lg font-semibold text-foreground">Quick Practice</h3>
-            </div>
-            <span className="text-sm text-muted-foreground">{totalLearningHours} hours learned</span>
-          </div>
-          <p className="text-sm text-muted-foreground mb-4">
-            Click on a skill below to practice and watch your twin evolve in real-time.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {weakSkills.concat(developingSkills).slice(0, 4).map(skill => (
-              <Button
-                key={skill._id || skill.id || skill.name}
-                variant="outline"
-                size="sm"
-                onClick={() => handlePractice(skill.name)}
-                className={cn(
-                  "border-dashed",
-                  skill.status === "weak" && "border-warning/50 hover:border-warning hover:bg-warning/10",
-                  skill.status === "developing" && "border-caution/50 hover:border-caution hover:bg-caution/10"
-                )}
-              >
-                <Play className="w-4 h-4 mr-2" />
-                Practice {skill.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-
         {/* Filtering and Sorting Controls */}
         <div className="card-surface p-4">
           <div className="flex flex-col sm:flex-row gap-3">
@@ -625,7 +603,7 @@ const SkillTwin = () => {
           </div>
           {filterStatus !== "all" && (
             <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-              <span>Showing {displayedSkills.length} of {skills.length} skills</span>
+              <span>Showing {displayedSkills.length} of {activeSkills.length} active skills</span>
               <Button variant="ghost" size="sm" onClick={() => setFilterStatus("all")}>
                 Clear filter
               </Button>
@@ -633,8 +611,17 @@ const SkillTwin = () => {
           )}
         </div>
 
-        {/* Skills Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Active Skills Grid - Full Cards with All Metrics */}
+        {displayedSkills.length > 0 && (
+          <>
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                Active Skills
+              </h2>
+              <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
+              <span className="text-sm text-muted-foreground">{displayedSkills.length} skills</span>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {displayedSkills.map((skill) => (
             <div 
               key={skill._id || skill.id || skill.name} 
@@ -762,7 +749,47 @@ const SkillTwin = () => {
               </div>
             </div>
           ))}
-        </div>
+            </div>
+          </>
+        )}
+
+        {/* Not Started Skills - Collapsed Minimal Cards */}
+        {notStartedSkills.length > 0 && (
+          <>
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                Skills to Unlock
+              </h2>
+              <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
+              <span className="text-sm text-muted-foreground">{notStartedSkills.length} skills</span>
+            </div>
+            <div className="card-surface p-4">
+              <p className="text-sm text-muted-foreground mb-4">
+                These skills are part of your roadmap but haven't been practiced yet. Click to start building your twin!
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {notStartedSkills.map((skill) => (
+                  <div
+                    key={skill._id || skill.id || skill.name}
+                    onClick={() => handlePractice(skill.name)}
+                    className="group p-4 rounded-lg border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 cursor-pointer transition-all duration-200"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                        {skill.name}
+                      </h4>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Play className="w-3 h-3" />
+                      <span>Click to start practicing</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Summary Stats */}
         <div className="card-surface p-6">
