@@ -4,6 +4,7 @@ import User from '../models/User.model.js';
 import Skill from '../models/Skill.model.js';
 import Activity from '../models/Activity.model.js';
 import geminiService from '../services/gemini.service.js';
+import practiceService from '../services/practice.service.js';
 import { validate, startPracticeSchema, challengeSchema, submitAnswerSchema, completePracticeSchema } from '../middleware/validation.js';
 
 const router = express.Router();
@@ -145,107 +146,21 @@ router.post('/complete', authenticate, async (req, res) => {
   try {
     const { skillName, duration, correctAnswers, totalChallenges, mode, sessionId } = req.body;
     
-    // Find the skill
-    let skill = await Skill.findOne({ name: skillName, userId: req.user.userId });
-    
-    if (!skill) {
-      return res.status(404).json({ message: 'Skill not found' });
-    }
-    
-    // Calculate performance score (0-100)
-    const performanceScore = totalChallenges > 0 
-      ? Math.round((correctAnswers / totalChallenges) * 100)
-      : 50;
-    
-    // Calculate improvements based on performance and time spent
-    const timeBonus = Math.min(duration / 60, 1); // Up to 1 hour = full bonus
-    const baseImprovement = performanceScore >= 70 ? 5 : performanceScore >= 50 ? 3 : 1;
-    
-    const masteryGain = Math.round(baseImprovement * timeBonus * (performanceScore / 100) * 2);
-    const confidenceGain = performanceScore >= 60 ? Math.round(baseImprovement * 1.5) : -1;
-    const retentionGain = Math.round(timeBonus * 3);
-    const stabilityGain = Math.round(timeBonus * 2);
-    
-    // Update skill metrics (capped at 100)
-    const previousMastery = skill.mastery;
-    skill.mastery = Math.min(100, skill.mastery + masteryGain);
-    skill.confidence = Math.min(100, Math.max(0, skill.confidence + confidenceGain));
-    skill.retention = Math.min(100, skill.retention + retentionGain);
-    skill.stability = Math.min(100, skill.stability + stabilityGain);
-    skill.lastPracticedAt = new Date();
-    
-    // Update status based on new mastery
-    if (skill.mastery >= 70) skill.status = 'strong';
-    else if (skill.mastery >= 40) skill.status = 'developing';
-    else skill.status = 'weak';
-    
-    // Add to practice history
-    skill.practiceHistory = skill.practiceHistory || [];
-    skill.practiceHistory.push({
-      date: new Date(),
-      duration,
-      scoreImprovement: {
-        mastery: masteryGain,
-        stability: stabilityGain,
-        confidence: confidenceGain,
-        retention: retentionGain
-      },
-      activityType: mode || 'practice',
-      performanceScore
-    });
-    
-    await skill.save();
-    
-    // Record activity
-    await Activity.create({
-      userId: req.user.userId,
-      skillId: skill._id,
-      type: `${mode || 'practice'}_session`,
-      duration,
-      description: `Practiced ${skillName} - ${correctAnswers}/${totalChallenges} correct`,
-      metadata: {
-        mode,
-        correctAnswers,
-        totalChallenges,
-        performanceScore,
-        sessionId
-      }
-    });
-    
-    // Generate AI feedback
-    const aiFeedback = await geminiService.generatePracticeFeedback({
+    // Use centralized practice service to process results
+    const result = await practiceService.processPracticeResult(
+      req.user.userId,
       skillName,
-      previousMastery,
-      newMastery: skill.mastery,
-      performanceScore,
-      duration,
-      correctAnswers,
-      totalChallenges
-    });
+      {
+        correctCount: correctAnswers,
+        totalCount: totalChallenges,
+        duration,
+        mode
+      }
+    );
     
     res.json({
       success: true,
-      skill: {
-        name: skill.name,
-        mastery: skill.mastery,
-        confidence: skill.confidence,
-        retention: skill.retention,
-        stability: skill.stability,
-        status: skill.status
-      },
-      improvements: {
-        mastery: masteryGain,
-        confidence: confidenceGain,
-        retention: retentionGain,
-        stability: stabilityGain
-      },
-      performance: {
-        score: performanceScore,
-        correct: correctAnswers,
-        total: totalChallenges,
-        duration
-      },
-      aiFeedback
+      ...result
     });
   } catch (error) {
     console.error('Error completing practice:', error);
