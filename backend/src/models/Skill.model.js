@@ -12,8 +12,8 @@ const skillSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['frontend', 'backend', 'database', 'devops', 'softskills', 'algorithms', 'design'],
-    default: 'frontend'
+    enum: ['frontend', 'backend', 'database', 'devops', 'softskills', 'algorithms', 'design', 'cloud', 'mobile', 'security', 'data', 'ml', 'ai', 'testing', 'tools', 'languages', 'frameworks', 'other'],
+    default: 'other'
   },
   // 4 Dimensions of Skill Twin
   mastery: {

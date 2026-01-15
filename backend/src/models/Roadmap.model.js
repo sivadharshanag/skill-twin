@@ -28,6 +28,15 @@ const roadmapSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  experienceLevel: {
+    type: String,
+    enum: ['beginner', 'intermediate', 'advanced'],
+    default: 'beginner'
+  },
+  weeklyHours: {
+    type: Number,
+    default: 10
+  },
   totalWeeks: {
     type: Number,
     default: 4
@@ -39,12 +48,20 @@ const roadmapSchema = new mongoose.Schema({
     min: 0,
     max: 100
   },
+  // AI-generated analysis from onboarding
+  aiAnalysis: {
+    observation: { type: String },
+    impact: { type: String }
+  },
   // AI-generated insights
   aiRecommendations: [{
     date: { type: Date, default: Date.now },
     message: { type: String },
     priority: { type: String, enum: ['high', 'medium', 'low'] }
   }],
+  generatedAt: {
+    type: Date
+  },
   createdAt: {
     type: Date,
     default: Date.now

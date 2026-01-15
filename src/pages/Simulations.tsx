@@ -5,7 +5,7 @@ import { ProgressBar } from "@/components/shared/ProgressBar";
 import { RiskBadge } from "@/components/shared/RiskBadge";
 import { Button } from "@/components/ui/button";
 import { useSkillTwin } from "@/context/SkillTwinContext";
-import { FlaskConical, Play, AlertTriangle, CheckCircle, Clock, Brain, RefreshCw, Loader2, TrendingUp, Target } from "lucide-react";
+import { FlaskConical, Play, AlertTriangle, CheckCircle, Clock, Brain, RefreshCw, Loader2, TrendingUp, Target, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 
@@ -220,6 +220,32 @@ const Simulations = () => {
             <span className="text-foreground font-medium">Ethical AI Notice:</span> These predictions are based on your learning patterns and are meant to guide improvement, not discourage applications. Real outcomes depend on many factors beyond skill metrics.
           </p>
         </div>
+
+        {/* Live Interview Simulator - NEW */}
+        <Link to="/simulations/interview" className="block">
+          <div className="card-surface p-6 border-2 border-primary/50 bg-gradient-to-r from-primary/10 to-purple-500/10 hover:from-primary/20 hover:to-purple-500/20 transition-all cursor-pointer">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center">
+                  <MessageCircle className="w-7 h-7 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-foreground">🎯 AI Interview Simulator</h3>
+                    <span className="px-2 py-0.5 bg-primary/20 text-primary text-xs font-semibold rounded-full">NEW</span>
+                  </div>
+                  <p className="text-muted-foreground mt-1">
+                    Practice with an AI that actually interviews you - with follow-up questions, real-time feedback, and company-specific scenarios
+                  </p>
+                </div>
+              </div>
+              <div className="hidden md:flex items-center gap-2 text-primary">
+                <span className="font-semibold">Start Interview</span>
+                <Play className="w-5 h-5" />
+              </div>
+            </div>
+          </div>
+        </Link>
 
         {/* Simulation Control */}
         <div className="card-surface p-6">

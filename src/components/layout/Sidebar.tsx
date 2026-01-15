@@ -13,7 +13,10 @@ import {
   Settings,
   Users,
   FileText,
-  Building
+  Building,
+  Sparkles,
+  BookOpen,
+  Target
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -29,7 +32,10 @@ import { cn } from "@/lib/utils";
 const studentNavItems = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
   { path: "/skill-twin", label: "Skill Twin", icon: Brain },
+  { path: "/cognitive", label: "Cognitive Lab", icon: Sparkles },
   { path: "/roadmap", label: "Roadmap", icon: Map },
+  { path: "/courses", label: "Courses", icon: BookOpen },
+  { path: "/placement-prep", label: "Placement Prep", icon: Target },
   { path: "/simulations", label: "Simulations", icon: FlaskConical },
   { path: "/opportunities", label: "Opportunities", icon: Briefcase },
 ];
@@ -146,7 +152,7 @@ export const Sidebar = () => {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to={profilePath} className="cursor-pointer">
+              <Link to="/settings" className="cursor-pointer">
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </Link>

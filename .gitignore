@@ -22,3 +22,20 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files
+.env
+.env.local
+.env.production
+backend/.env
+backend/.env.local
+
+# Separate projects
+aptitude-viz-hub/
+dsa-visualize-main/
+dsa-visualize-main.zip
+*.md
+!README.md
+
+backend/uploads/
+*.zip

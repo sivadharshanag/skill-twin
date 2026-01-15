@@ -2,6 +2,9 @@ import express from 'express';
 import Roadmap from '../models/Roadmap.model.js';
 import Skill from '../models/Skill.model.js';
 import Activity from '../models/Activity.model.js';
+import CourseEnrollment from '../models/CourseEnrollment.model.js';
+import Course from '../models/Course.model.js';
+import geminiService from '../services/gemini.service.js';
 
 const router = express.Router();
 
@@ -12,7 +15,7 @@ router.get('/:userId', async (req, res) => {
     
     // Generate default roadmap if none exists
     if (!roadmap) {
-      roadmap = await generateDefaultRoadmap(req.params.userId);
+      roadmap = await generateSmartRoadmap(req.params.userId);
     }
     
     res.json(roadmap);
@@ -30,7 +33,7 @@ router.post('/generate/:userId', async (req, res) => {
     await Roadmap.deleteOne({ userId: req.params.userId });
     
     // Generate new one
-    const roadmap = await generateDefaultRoadmap(req.params.userId, targetRole);
+    const roadmap = await generateSmartRoadmap(req.params.userId, targetRole);
     
     await Activity.create({
       userId: req.params.userId,
@@ -68,6 +71,45 @@ router.post('/complete-task/:userId/:weekNumber/:taskId', async (req, res) => {
     task.completedAt = new Date();
     
     await roadmap.save();
+    
+    // Sync with course enrollment if this is a course task
+    if (task.title.includes(' - ')) {
+      try {
+        const [courseName, moduleTopic] = task.title.split(' - ');
+        const courseSlug = courseName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        
+        const course = await Course.findOne({ slug: courseSlug });
+        if (course) {
+          const enrollment = await CourseEnrollment.findOne({
+            userId: req.params.userId,
+            courseId: course._id
+          });
+          
+          if (enrollment) {
+            // Find matching module by topic
+            const moduleIndex = course.modules.findIndex(m => 
+              m.topic.toLowerCase().includes(moduleTopic.toLowerCase()) ||
+              moduleTopic.toLowerCase().includes(m.topic.toLowerCase())
+            );
+            
+            if (moduleIndex !== -1 && enrollment.progress.modules[moduleIndex]) {
+              enrollment.progress.modules[moduleIndex].completed = true;
+              enrollment.progress.modules[moduleIndex].completedAt = new Date();
+              
+              // Recalculate overall progress
+              const completedModules = enrollment.progress.modules.filter(m => m.completed).length;
+              enrollment.progress.percentage = Math.round((completedModules / course.modules.length) * 100);
+              
+              await enrollment.save();
+              console.log(`✅ Synced course progress: ${courseName} module "${moduleTopic}" marked complete`);
+            }
+          }
+        }
+      } catch (syncError) {
+        console.error('Error syncing course progress:', syncError);
+        // Don't fail the request if course sync fails
+      }
+    }
     
     // Log activity
     await Activity.create({
@@ -114,12 +156,183 @@ router.post('/uncomplete-task/:userId/:weekNumber/:taskId', async (req, res) => 
   }
 });
 
-// Helper function to generate default roadmap
-async function generateDefaultRoadmap(userId, targetRole = 'Frontend Developer Intern') {
+// Helper function to generate smart roadmap
+async function generateSmartRoadmap(userId, targetRole = 'Frontend Developer Intern') {
   // Get user's current skills to personalize roadmap
   const skills = await Skill.find({ userId });
   
-  // Find weakest skills
+  try {
+    // Try to use Gemini first
+    const aiData = await geminiService.generateRoadmap(targetRole, skills);
+    
+    // Map AI data to Mongoose schema structure
+    const weeks = aiData.weeks.map(w => ({
+      number: w.weekNumber,
+      focus: w.focus,
+      tasks: w.tasks.map(t => ({
+        title: t.title,
+        reason: t.reason,
+        duration: t.duration,
+        type: t.type,
+        completed: false,
+        skillName: t.skillName
+      }))
+    }));
+    
+    const roadmap = await Roadmap.create({
+      userId,
+      targetRole,
+      totalWeeks: weeks.length,
+      weeks,
+      aiRecommendations: [{
+        message: aiData.aiAnalysis?.observation || `Roadmap generated for ${targetRole}`,
+        priority: 'high'
+      }]
+    });
+    
+    return roadmap;
+    
+  } catch (error) {
+    console.error('AI Roadmap Generation failed, falling back to default:', error);
+    // Fallback to existing logic if AI fails
+    return generateFallbackRoadmap(userId, targetRole, skills);
+  }
+}
+
+// Role-based skill templates for fallback
+const roleSkillTemplates = {
+  'data-analyst': {
+    skills: ['Python', 'SQL', 'Excel', 'Data Visualization', 'Statistics'],
+    tasks: {
+      week1: [
+        { title: 'Master SQL JOINs and aggregations', reason: 'Core skill for data querying', duration: '3h', type: 'mandatory' },
+        { title: 'Practice Python Pandas basics', reason: 'Essential for data manipulation', duration: '2h', type: 'mandatory' },
+        { title: 'Learn pivot tables in Excel', reason: 'Quick data analysis tool', duration: '1.5h', type: 'mandatory' },
+        { title: 'Study descriptive statistics', reason: 'Foundation for data analysis', duration: '2h', type: 'optional' }
+      ],
+      week2: [
+        { title: 'Build interactive dashboards', reason: 'Key skill for presenting insights', duration: '3h', type: 'mandatory' },
+        { title: 'Practice data cleaning techniques', reason: 'Real data is messy', duration: '2h', type: 'mandatory' },
+        { title: 'Learn Matplotlib/Seaborn', reason: 'Create professional visualizations', duration: '2h', type: 'mandatory' }
+      ],
+      week3: [
+        { title: 'Practice SQL subqueries', reason: 'Complex data retrieval', duration: '2h', type: 'mandatory' },
+        { title: 'Analyze a real dataset', reason: 'Apply skills to real problems', duration: '4h', type: 'mandatory' },
+        { title: 'Learn Power BI basics', reason: 'Industry standard BI tool', duration: '2h', type: 'optional' }
+      ],
+      week4: [
+        { title: 'Build a data analysis portfolio project', reason: 'Showcase your skills', duration: '6h', type: 'mandatory' },
+        { title: 'Practice presenting insights', reason: 'Communication is key', duration: '2h', type: 'mandatory' }
+      ]
+    }
+  },
+  'data-scientist': {
+    skills: ['Python', 'Machine Learning', 'SQL', 'Statistics', 'Deep Learning'],
+    tasks: {
+      week1: [
+        { title: 'Master NumPy and Pandas', reason: 'Foundation for data science', duration: '3h', type: 'mandatory' },
+        { title: 'Learn statistical hypothesis testing', reason: 'Core analytical skill', duration: '2h', type: 'mandatory' },
+        { title: 'Practice SQL for data extraction', reason: 'Data retrieval essential', duration: '2h', type: 'mandatory' }
+      ],
+      week2: [
+        { title: 'Study supervised learning algorithms', reason: 'Core ML knowledge', duration: '3h', type: 'mandatory' },
+        { title: 'Practice Scikit-learn basics', reason: 'Industry standard ML library', duration: '3h', type: 'mandatory' },
+        { title: 'Learn feature engineering', reason: 'Improve model performance', duration: '2h', type: 'mandatory' }
+      ],
+      week3: [
+        { title: 'Build a classification model', reason: 'Apply ML to real problem', duration: '4h', type: 'mandatory' },
+        { title: 'Learn model evaluation metrics', reason: 'Measure model success', duration: '2h', type: 'mandatory' },
+        { title: 'Study unsupervised learning', reason: 'Expand ML toolkit', duration: '2h', type: 'optional' }
+      ],
+      week4: [
+        { title: 'Complete an end-to-end ML project', reason: 'Portfolio-ready work', duration: '6h', type: 'mandatory' },
+        { title: 'Learn model deployment basics', reason: 'Take models to production', duration: '2h', type: 'mandatory' }
+      ]
+    }
+  },
+  'frontend-developer': {
+    skills: ['JavaScript', 'React', 'CSS', 'TypeScript', 'HTML'],
+    tasks: {
+      week1: [
+        { title: 'Master JavaScript ES6+ features', reason: 'Foundation for modern frontend', duration: '3h', type: 'mandatory' },
+        { title: 'Learn React hooks deeply', reason: 'Core React patterns', duration: '2h', type: 'mandatory' },
+        { title: 'Practice CSS Flexbox and Grid', reason: 'Modern layouts', duration: '2h', type: 'mandatory' }
+      ],
+      week2: [
+        { title: 'Build responsive UI components', reason: 'Mobile-first approach', duration: '3h', type: 'mandatory' },
+        { title: 'Learn TypeScript basics', reason: 'Type safety improves code quality', duration: '2h', type: 'mandatory' },
+        { title: 'Practice state management', reason: 'Handle complex app state', duration: '2h', type: 'mandatory' }
+      ],
+      week3: [
+        { title: 'Study React performance optimization', reason: 'Build fast apps', duration: '2h', type: 'mandatory' },
+        { title: 'Learn testing with Jest/RTL', reason: 'Write reliable code', duration: '3h', type: 'mandatory' },
+        { title: 'Practice API integration', reason: 'Connect to backends', duration: '2h', type: 'mandatory' }
+      ],
+      week4: [
+        { title: 'Build a portfolio website', reason: 'Showcase your skills', duration: '5h', type: 'mandatory' },
+        { title: 'Deploy to production', reason: 'Complete the full cycle', duration: '2h', type: 'mandatory' }
+      ]
+    }
+  },
+  'backend-developer': {
+    skills: ['Node.js', 'SQL', 'REST APIs', 'MongoDB', 'Docker'],
+    tasks: {
+      week1: [
+        { title: 'Master Node.js fundamentals', reason: 'Foundation for backend', duration: '3h', type: 'mandatory' },
+        { title: 'Learn Express.js routing', reason: 'Build REST APIs', duration: '2h', type: 'mandatory' },
+        { title: 'Practice SQL queries', reason: 'Database essentials', duration: '2h', type: 'mandatory' }
+      ],
+      week2: [
+        { title: 'Design RESTful API endpoints', reason: 'API design patterns', duration: '3h', type: 'mandatory' },
+        { title: 'Learn authentication/authorization', reason: 'Security basics', duration: '2h', type: 'mandatory' },
+        { title: 'Practice MongoDB operations', reason: 'NoSQL database skills', duration: '2h', type: 'mandatory' }
+      ],
+      week3: [
+        { title: 'Build error handling middleware', reason: 'Robust applications', duration: '2h', type: 'mandatory' },
+        { title: 'Learn database optimization', reason: 'Performance matters', duration: '2h', type: 'mandatory' },
+        { title: 'Practice Docker basics', reason: 'Containerization skills', duration: '2h', type: 'optional' }
+      ],
+      week4: [
+        { title: 'Build a complete REST API project', reason: 'Portfolio-ready work', duration: '5h', type: 'mandatory' },
+        { title: 'Write API documentation', reason: 'Professional standard', duration: '2h', type: 'mandatory' }
+      ]
+    }
+  },
+  'fullstack-developer': {
+    skills: ['JavaScript', 'React', 'Node.js', 'MongoDB', 'Git'],
+    tasks: {
+      week1: [
+        { title: 'Review React fundamentals', reason: 'Frontend foundation', duration: '2h', type: 'mandatory' },
+        { title: 'Master Node.js/Express', reason: 'Backend foundation', duration: '3h', type: 'mandatory' },
+        { title: 'Connect frontend to backend', reason: 'Full stack integration', duration: '2h', type: 'mandatory' }
+      ],
+      week2: [
+        { title: 'Learn MongoDB with Mongoose', reason: 'Database layer', duration: '3h', type: 'mandatory' },
+        { title: 'Build authentication system', reason: 'Security essentials', duration: '2h', type: 'mandatory' },
+        { title: 'Practice Git workflows', reason: 'Collaboration skills', duration: '1h', type: 'mandatory' }
+      ],
+      week3: [
+        { title: 'Deploy frontend and backend', reason: 'DevOps basics', duration: '3h', type: 'mandatory' },
+        { title: 'Learn environment management', reason: 'Professional setup', duration: '1h', type: 'mandatory' },
+        { title: 'Practice debugging techniques', reason: 'Solve problems faster', duration: '2h', type: 'mandatory' }
+      ],
+      week4: [
+        { title: 'Build a full stack project', reason: 'Demonstrate all skills', duration: '6h', type: 'mandatory' },
+        { title: 'Write documentation', reason: 'Professional standard', duration: '2h', type: 'mandatory' }
+      ]
+    }
+  }
+};
+
+// Fallback logic (previously generateDefaultRoadmap)
+async function generateFallbackRoadmap(userId, targetRole, skills) {
+  // Normalize role name
+  const normalizedRole = targetRole.toLowerCase().replace(/\s+/g, '-');
+  
+  // Get role-specific template or use generic
+  const template = roleSkillTemplates[normalizedRole] || roleSkillTemplates['fullstack-developer'];
+  
+  // Find weakest skills from user's skills
   const sortedSkills = skills.sort((a, b) => {
     const avgA = (a.mastery + a.confidence) / 2;
     const avgB = (b.mastery + b.confidence) / 2;
@@ -127,46 +340,33 @@ async function generateDefaultRoadmap(userId, targetRole = 'Frontend Developer I
   });
   
   const weakestSkills = sortedSkills.slice(0, 3).map(s => s.name);
+  const skillsToUse = weakestSkills.length > 0 ? weakestSkills : template.skills;
   
-  // Generate personalized weeks
+  // Generate weeks from template
   const weeks = [
     {
       number: 1,
-      focus: weakestSkills[0] ? `${weakestSkills[0]} Foundations` : 'TypeScript Foundations',
-      tasks: [
-        { title: `Complete ${weakestSkills[0] || 'TypeScript'} Generics Module`, reason: 'Your generic usage shows hesitation in code reviews', duration: '2h', type: 'mandatory', completed: false, skillName: weakestSkills[0] || 'TypeScript' },
-        { title: 'Practice Utility Types (Pick, Omit, Partial)', reason: 'Low retention detected in utility type usage', duration: '1.5h', type: 'mandatory', completed: false, skillName: weakestSkills[0] || 'TypeScript' },
-        { title: 'Build a typed API client', reason: 'Apply generics in real context', duration: '3h', type: 'mandatory', completed: false, skillName: weakestSkills[0] || 'TypeScript' },
-        { title: 'Review React + TypeScript patterns', reason: 'Maintain React mastery while learning TS', duration: '1h', type: 'optional', completed: false, skillName: 'React' },
-      ]
+      focus: `${skillsToUse[0]} Foundations`,
+      tasks: template.tasks.week1.map(t => ({ ...t, skillName: skillsToUse[0] })),
+      progress: 0
     },
     {
       number: 2,
-      focus: weakestSkills[1] ? `${weakestSkills[1]} Basics` : 'System Design Basics',
-      tasks: [
-        { title: `Study common ${weakestSkills[1] || 'system design'} patterns`, reason: `${weakestSkills[1] || 'System Design'} is one of your weakest skills`, duration: '3h', type: 'mandatory', completed: false, skillName: weakestSkills[1] || 'System Design' },
-        { title: 'Practice drawing architecture diagrams', reason: 'Visual communication is key in interviews', duration: '2h', type: 'mandatory', completed: false, skillName: weakestSkills[1] || 'System Design' },
-        { title: 'Mock technical interview', reason: 'Build confidence under pressure', duration: '1h', type: 'mandatory', completed: false, skillName: weakestSkills[1] || 'System Design' },
-        { title: 'Review caching strategies', reason: 'Frequently asked in internship interviews', duration: '1h', type: 'optional', completed: false, skillName: weakestSkills[1] || 'System Design' },
-      ]
+      focus: `${skillsToUse[1] || skillsToUse[0]} Deep Dive`,
+      tasks: template.tasks.week2.map(t => ({ ...t, skillName: skillsToUse[1] || skillsToUse[0] })),
+      progress: 0
     },
     {
       number: 3,
-      focus: weakestSkills[2] ? `${weakestSkills[2]} Practice` : 'Algorithm Practice',
-      tasks: [
-        { title: 'Complete 10 medium LeetCode problems', reason: 'Algorithm confidence needs improvement', duration: '5h', type: 'mandatory', completed: false, skillName: weakestSkills[2] || 'Algorithms' },
-        { title: 'Timed coding challenges (3 sessions)', reason: 'Address time pressure hesitation', duration: '3h', type: 'mandatory', completed: false, skillName: weakestSkills[2] || 'Algorithms' },
-        { title: 'Study Big O complexity deeply', reason: 'Stability in this area is low', duration: '2h', type: 'mandatory', completed: false, skillName: weakestSkills[2] || 'Algorithms' },
-      ]
+      focus: `${skillsToUse[2] || skillsToUse[0]} Practice`,
+      tasks: template.tasks.week3.map(t => ({ ...t, skillName: skillsToUse[2] || skillsToUse[0] })),
+      progress: 0
     },
     {
       number: 4,
-      focus: 'Integration & Review',
-      tasks: [
-        { title: 'Build a full-stack mini project', reason: 'Integrate all skills in realistic context', duration: '8h', type: 'mandatory', completed: false, skillName: 'Full Stack' },
-        { title: 'Complete mock internship simulation', reason: 'Test readiness before applying', duration: '2h', type: 'mandatory', completed: false, skillName: 'All Skills' },
-        { title: 'Review weak areas from simulation', reason: 'Final adjustments before applications', duration: '2h', type: 'optional', completed: false, skillName: 'Varies' },
-      ]
+      focus: 'Integration & Portfolio',
+      tasks: template.tasks.week4.map(t => ({ ...t, skillName: 'All Skills' })),
+      progress: 0
     }
   ];
   
@@ -176,7 +376,7 @@ async function generateDefaultRoadmap(userId, targetRole = 'Frontend Developer I
     totalWeeks: 4,
     weeks,
     aiRecommendations: [{
-      message: `Your roadmap prioritizes ${weakestSkills.join(', ')} because these have the highest impact on your readiness score.`,
+      message: `Your ${targetRole} roadmap focuses on ${skillsToUse.slice(0, 3).join(', ')} to build a strong foundation.`,
       priority: 'high'
     }]
   });

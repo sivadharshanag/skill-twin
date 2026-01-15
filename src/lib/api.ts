@@ -21,7 +21,7 @@ const getHeaders = (): HeadersInit => {
 };
 
 // Helper function for API requests with auth
-const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
+export const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -48,12 +48,97 @@ export interface User {
   name: string;
   email: string;
   avatar: string;
+  bio?: string;
+  location?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  yearsOfExperience?: number;
+  skills?: string[];
+  experiences?: Array<{
+    company: string;
+    role: string;
+    startDate: string;
+    endDate: string;
+    current: boolean;
+    description: string;
+  }>;
+  projects?: Array<{
+    name: string;
+    description: string;
+    techStack: string[];
+    githubUrl: string;
+    liveUrl: string;
+  }>;
+  education?: {
+    degree: string;
+    university: string;
+    year: number;
+    major: string;
+  };
+  certifications?: Array<{
+    name: string;
+    issuer: string;
+    issueDate: string;
+    expiryDate: string;
+    credentialId: string;
+    credentialUrl: string;
+  }>;
+  resumePath?: string;
+  resumeUrl?: string;
+  resumeFileName?: string;
+  resumeAnalyzed?: boolean;
+  githubUsername?: string;
+  githubVerified?: boolean;
+  githubStats?: {
+    repos: number;
+    followers: number;
+    contributions: number;
+  };
+  githubAnalysis?: any;
+  leetcodeUsername?: string;
+  leetcodeVerified?: boolean;
+  leetcodeStats?: any;
   onboarding: {
     completed: boolean;
+    currentStep: number;
     targetRole: string;
+    experienceLevel: 'beginner' | 'intermediate' | 'advanced';
+    targetTimeline: '3months' | '6months' | '1year';
+    targetDate?: Date;
     hoursPerDay: number;
-    targetWeeks: number;
-    experienceLevel: string;
+    availableDays: string[];
+    preferredTime: 'morning' | 'afternoon' | 'evening' | 'night';
+    learningStyle: 'video' | 'reading' | 'projects' | 'mixed';
+    focusArea: 'interview' | 'projects' | 'learning' | 'all';
+  };
+  learningTracks?: {
+    goalTrack: {
+      skills: string[];
+      hoursPerDay: number;
+      currentFocus: string;
+    };
+    personalTrack: {
+      skills: string[];
+      hoursPerDay: number;
+      currentFocus: string;
+    };
+  };
+  emailPreferences?: {
+    dailyReminder: boolean;
+    reminderTime: string;
+    reminderDays: string[];
+    weeklyReport: boolean;
+    milestoneEmails: boolean;
+    decayWarnings: boolean;
+    motivationalEmails: boolean;
+  };
+  weeklyProgress?: {
+    currentWeek: number;
+    goalTrackHours: number;
+    personalTrackHours: number;
+    targetGoalHours: number;
+    targetPersonalHours: number;
+    sessionsCompleted: number;
   };
   readinessScore: number;
   riskLevel: 'low' | 'medium' | 'high';
@@ -352,6 +437,20 @@ export const aiApi = {
       body: JSON.stringify(data),
     }),
 
+  chat: (data: {
+    message: string;
+    skills?: any[];
+    readinessScore?: number;
+    context?: string;
+  }) =>
+    apiCall<{
+      success: boolean;
+      response: string;
+    }>('/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   analyzeGitHub: (username: string) =>
     apiCall<{
       success: boolean;
@@ -406,6 +505,11 @@ export const aiApi = {
       method: 'POST',
       body: JSON.stringify({ username }),
     }),
+
+  // Legacy method - resume parsing is handled by ResumeUpload component
+  parseResume: async (formData: FormData) => {
+    return { success: false, data: null };
+  },
 };
 
 // Jobs API
@@ -572,3 +676,877 @@ export const recruiterApi = {
 // Health check
 export const healthCheck = () =>
   apiCall<{ status: string; message: string }>('/health');
+
+// Onboarding API
+export const onboardingApi = {
+  getStatus: () =>
+    apiCall<{
+      completed: boolean;
+      currentStep: number;
+      onboarding: any;
+    }>('/onboarding/status'),
+  
+  saveStep1: (data: {
+    targetRole: string;
+    experienceLevel: 'beginner' | 'intermediate' | 'advanced';
+    targetTimeline: '3months' | '6months' | '1year';
+    targetDate?: string;
+  }) =>
+    apiCall<{ success: boolean; currentStep: number }>('/onboarding/step1', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  saveStep2: (data: {
+    skills?: string[];
+    resumeUploaded?: boolean;
+    githubConnected?: boolean;
+  }) =>
+    apiCall<{ success: boolean; currentStep: number }>('/onboarding/step2', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  saveStep3: (data: {
+    hoursPerDay: number;
+    availableDays: string[];
+    preferredTime: 'morning' | 'afternoon' | 'evening' | 'night';
+    unavailableDates?: string[];
+  }) =>
+    apiCall<{ success: boolean; currentStep: number }>('/onboarding/step3', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  saveStep4: (data: {
+    learningStyle: 'video' | 'reading' | 'projects' | 'mixed';
+    focusArea: 'interview' | 'projects' | 'learning' | 'all';
+    difficultyProgression: 'gradual' | 'balanced' | 'challenging';
+    emailPreferences?: {
+      dailyReminder: boolean;
+      reminderTime: string;
+      weeklyReport: boolean;
+      milestoneEmails: boolean;
+      decayWarnings: boolean;
+      motivationalEmails: boolean;
+    };
+  }) =>
+    apiCall<{ success: boolean; currentStep: number }>('/onboarding/step4', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  saveStep5: (data: {
+    goalSkills: string[];
+    personalSkills: string[];
+    targetCertifications?: string[];
+    openToFreelancing?: boolean;
+  }) =>
+    apiCall<{ success: boolean; user: User }>('/onboarding/step5', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  getRecommendedSkills: (role: string) =>
+    apiCall<{
+      essential: string[];
+      recommended: string[];
+      bonus: string[];
+    }>(`/onboarding/recommended-skills/${encodeURIComponent(role)}`),
+};
+
+// Dashboard API
+export const dashboardApi = {
+  getDailyPlan: () =>
+    apiCall<{
+      availableToday: boolean;
+      totalHours: number;
+      goalHours: number;
+      personalHours: number;
+      message?: string;
+      tasks: Array<{
+        skill: string;
+        activity: string;
+        description: string;
+        duration: number;
+        track: 'goal' | 'personal';
+        priority: 'high' | 'medium' | 'low';
+      }>;
+      focusTip: string;
+      generatedAt: string;
+    }>('/dashboard/daily-plan'),
+  
+  getWeeklyProgress: () =>
+    apiCall<{
+      weeklyData: Array<{
+        date: string;
+        day: string;
+        goalTrackHours: number;
+        personalTrackHours: number;
+        totalHours: number;
+        sessionsCompleted: number;
+      }>;
+      totals: {
+        goalTrackHours: number;
+        personalTrackHours: number;
+        totalHours: number;
+        sessionsCompleted: number;
+      };
+    }>('/dashboard/weekly-progress'),
+  
+  getSkillDecay: () =>
+    apiCall<{
+      count: number;
+      skills: Array<{
+        _id: string;
+        name: string;
+        mastery: number;
+        category: string;
+        daysSincePractice: number;
+        lastPracticed: string;
+        severity: 'high' | 'medium' | 'low';
+      }>;
+    }>('/dashboard/skill-decay'),
+  
+  getInterviewCountdown: () =>
+    apiCall<{
+      hasTarget: boolean;
+      targetDate?: string;
+      targetRole?: string;
+      daysRemaining?: number;
+      readinessPercentage?: number;
+      status?: 'ready' | 'on-track' | 'at-risk' | 'overdue';
+      message?: string;
+      stats?: {
+        totalSkills: number;
+        strongSkills: number;
+        developingSkills: number;
+        weakSkills: number;
+      };
+    }>('/dashboard/interview-countdown'),
+};
+
+// Practice API
+export const practiceApi = {
+  startSession: (data: { skillId?: string; skillName?: string; mode?: string; duration?: number }) =>
+    apiCall<{
+      sessionId: string;
+      skill: { _id: string; name: string; mastery: number; confidence: number; retention: number };
+      mode: string;
+      targetDuration: number;
+      startedAt: string;
+    }>('/practice/start', { method: 'POST', body: JSON.stringify(data) }),
+
+  getChallenge: (data: { skillName: string; difficulty?: string; mode?: string }) =>
+    apiCall<{
+      challenge: {
+        type: 'coding' | 'quiz';
+        title?: string;
+        description?: string;
+        question?: string;
+        options?: string[];
+        correctIndex?: number;
+        starterCode?: string;
+        testCases?: Array<{ input: string; expectedOutput: string }>;
+        hints?: string[];
+        explanation?: string;
+        solutionApproach?: string;
+      };
+      skill: string;
+      difficulty: string;
+      generatedAt: string;
+    }>('/practice/challenge', { method: 'POST', body: JSON.stringify(data) }),
+
+  submitAnswer: (data: {
+    skillName: string;
+    challengeType: string;
+    challenge: any;
+    userAnswer: string;
+    expectedAnswer?: string;
+  }) =>
+    apiCall<{
+      correct: boolean;
+      score: number;
+      feedback: string;
+      hints: string[];
+      explanation: string;
+    }>('/practice/submit', { method: 'POST', body: JSON.stringify(data) }),
+
+  completeSession: (data: {
+    skillName: string;
+    duration: number;
+    correctAnswers: number;
+    totalChallenges: number;
+    mode: string;
+    sessionId: string;
+  }) =>
+    apiCall<{
+      success: boolean;
+      skill: {
+        name: string;
+        mastery: number;
+        confidence: number;
+        retention: number;
+        stability: number;
+        status: string;
+      };
+      improvements: {
+        mastery: number;
+        confidence: number;
+        retention: number;
+        stability: number;
+      };
+      performance: {
+        score: number;
+        correct: number;
+        total: number;
+        duration: number;
+      };
+      aiFeedback: {
+        summary: string;
+        strengths: string[];
+        improvements: string[];
+        motivation: string;
+        nextSteps: string;
+      };
+    }>('/practice/complete', { method: 'POST', body: JSON.stringify(data) }),
+
+  getHistory: (skillName: string) =>
+    apiCall<{
+      skill: { name: string; mastery: number; lastPracticedAt: string };
+      practiceHistory: Array<{
+        date: string;
+        duration: number;
+        scoreImprovement: any;
+        activityType: string;
+        performanceScore: number;
+      }>;
+      recentActivities: any[];
+    }>(`/practice/history/${encodeURIComponent(skillName)}`),
+};
+
+// Learning Guide API
+export const learningApi = {
+  getGuide: (skillName: string) =>
+    apiCall<{
+      skillName: string;
+      resources: Array<{
+        id: string;
+        category: 'doc' | 'video' | 'interactive' | 'article' | 'cheatsheet';
+        title: string;
+        url: string;
+        provider: string;
+        difficulty: 'beginner' | 'intermediate' | 'advanced';
+        estimatedMinutes: number;
+        description: string;
+        order: number;
+      }>;
+      isAIGenerated: boolean;
+      progress: {
+        completedResources: string[];
+        totalTimeSpent: number;
+        practiceUnlocked: boolean;
+        learningPhaseComplete: boolean;
+        resourceData: Record<string, {
+          notes: string;
+          isHelpful?: boolean;
+          lastUpdated: string;
+        }>;
+      };
+      skill: {
+        mastery: number;
+        confidence: number;
+        status: string;
+      } | null;
+      stats: {
+        totalResources: number;
+        completedCount: number;
+        totalEstimatedTime: number;
+        remainingResources: number;
+        recommendedMinResources: number;
+        progressPercent: number;
+      };
+    }>(`/learning/${encodeURIComponent(skillName)}`),
+
+  saveResourceData: (skillName: string, resourceId: string, data: { notes?: string; isHelpful?: boolean }) =>
+    apiCall<{ success: boolean; resourceData: any }>('/learning/resource-data', {
+      method: 'POST',
+      body: JSON.stringify({ skillName, resourceId, ...data }),
+    }),
+
+  completeResource: (skillName: string, resourceId: string, resourceTitle: string, minutesSpent: number) =>
+    apiCall<{
+      success: boolean;
+      progress: any;
+      practiceUnlocked: boolean;
+    }>('/learning/complete-resource', {
+      method: 'POST',
+      body: JSON.stringify({ skillName, resourceId, resourceTitle, minutesSpent }),
+    }),
+
+  uncompleteResource: (skillName: string, resourceId: string) =>
+    apiCall<{
+      success: boolean;
+      progress: any;
+    }>('/learning/uncomplete-resource', {
+      method: 'POST',
+      body: JSON.stringify({ skillName, resourceId }),
+    }),
+
+  unlockPractice: (skillName: string) =>
+    apiCall<{
+      success: boolean;
+      message: string;
+      progress: any;
+    }>('/learning/unlock-practice', {
+      method: 'POST',
+      body: JSON.stringify({ skillName }),
+    }),
+
+  getPracticeStatus: (skillName: string) =>
+    apiCall<{
+      practiceUnlocked: boolean;
+      completedResources: number;
+      totalTimeSpent: number;
+      message: string;
+    }>(`/learning/practice-status/${encodeURIComponent(skillName)}`),
+
+  getSupportedSkills: () =>
+    apiCall<{ skills: string[] }>('/learning/supported/skills'),
+
+  getAllProgress: () =>
+    apiCall<{
+      progress: Array<{
+        skillName: string;
+        completedCount: number;
+        totalTimeSpent: number;
+        practiceUnlocked: boolean;
+        learningPhaseComplete: boolean;
+      }>;
+    }>('/learning/progress/all'),
+};
+
+/**
+ * Integration API
+ */
+export const integrationApi = {
+  // Get integration status
+  getStatus: () =>
+    apiCall<{
+      github: {
+        connected: boolean;
+        username: string | null;
+        stats: any;
+        lastSynced: string | null;
+      };
+      leetcode: {
+        connected: boolean;
+        username: string | null;
+        stats: any;
+        lastSynced: string | null;
+      };
+    }>('/integrations/status'),
+
+  // GitHub (username-based for local dev, OAuth for production)
+  connectGitHub: (username: string) =>
+    apiCall<{
+      message: string;
+      github: any;
+    }>('/integrations/github/connect-token', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    }),
+
+  disconnectGitHub: () =>
+    apiCall<{ message: string }>('/integrations/github', {
+      method: 'DELETE',
+    }),
+
+  syncGitHub: () =>
+    apiCall<{
+      message: string;
+      contributions: number;
+      currentStreak: number;
+    }>('/integrations/github/sync', {
+      method: 'POST',
+    }),
+
+  // LeetCode
+  connectLeetCode: (username: string) =>
+    apiCall<{
+      message: string;
+      leetcode: any;
+    }>('/integrations/leetcode/connect', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    }),
+
+  disconnectLeetCode: () =>
+    apiCall<{ message: string }>('/integrations/leetcode', {
+      method: 'DELETE',
+    }),
+
+  syncLeetCode: () =>
+    apiCall<{
+      message: string;
+      problemsSolved: number;
+      currentStreak: number;
+    }>('/integrations/leetcode/sync', {
+      method: 'POST',
+    }),
+};
+
+// Course API
+export const courseApi = {
+  getAllCourses: (params?: { category?: string; difficulty?: string; search?: string }) =>
+    apiCall<{ success: boolean; count: number; data: any[] }>(
+      `/courses${params ? `?${new URLSearchParams(params as any).toString()}` : ''}`
+    ),
+
+  getCourseBySlug: (slug: string) =>
+    apiCall<{ success: boolean; data: { course: any; enrollment: any } }>(`/courses/${slug}`),
+
+  getRecommendations: () =>
+    apiCall<{
+      success: boolean;
+      data: {
+        recommendations: Array<{
+          course: any;
+          score: number;
+          reasons: string[];
+          matchedSkills: string[];
+        }>;
+        basedOn: {
+          targetRole: string;
+          skillsFromRoadmap: string[];
+          experienceLevel: string;
+        };
+      };
+    }>('/courses/recommendations'),
+
+  analyzeLoad: (slug: string) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        analysis: any;
+        prerequisites: any;
+        optimalStartWeek: number;
+        timelineIntegration: any[];
+        canEnroll: boolean;
+        shouldWarn: boolean;
+      };
+    }>(`/courses/${slug}/analyze-load`, { method: 'POST' }),
+
+  enrollInCourse: (slug: string, data: { startWeek?: number; acceptWarning?: boolean; weeklyHoursCommitted?: number }) =>
+    apiCall<{ success: boolean; message: string; data: any }>(`/courses/${slug}/enroll`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getMyEnrollments: () =>
+    apiCall<{ success: boolean; data: any[] }>('/courses/user/enrollments'),
+
+  updateProgress: (enrollmentId: string, moduleWeek: number) =>
+    apiCall<{ success: boolean; data: any }>(`/courses/enrollments/${enrollmentId}/progress`, {
+      method: 'PUT',
+      body: JSON.stringify({ moduleWeek }),
+    }),
+
+  getCategories: () =>
+    apiCall<{ success: boolean; data: Array<{ category: string; count: number }> }>('/courses/categories'),
+};
+
+// Quiz API
+export const quizApi = {
+  getQuizzesForCourse: (courseId: string) =>
+    apiCall<{ success: boolean; data: any[] }>(`/quizzes/course/${courseId}`),
+
+  getQuiz: (quizId: string) =>
+    apiCall<{ success: boolean; data: any }>(`/quizzes/${quizId}`),
+
+  startQuiz: (quizId: string) =>
+    apiCall<{ success: boolean; data: any }>(`/quizzes/${quizId}/start`, { method: 'POST' }),
+
+  submitQuiz: (quizId: string, answers: any[], totalTimeSpent: number) =>
+    apiCall<{ success: boolean; data: any }>(`/quizzes/${quizId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ answers, totalTimeSpent }),
+    }),
+
+  getMyAttempts: (courseId?: string) =>
+    apiCall<{ success: boolean; data: any[] }>(
+      `/quizzes/attempts/my-attempts${courseId ? `?courseId=${courseId}` : ''}`
+    ),
+
+  getAttemptDetails: (attemptId: string) =>
+    apiCall<{ success: boolean; data: any }>(`/quizzes/attempts/${attemptId}`),
+};
+
+// Skill Quiz API (AI-powered quizzes for practice sessions)
+export interface SkillQuizQuestion {
+  _id: string;
+  question: string;
+  type: 'multiple-choice' | 'true-false' | 'fill-blank' | 'code-output';
+  options: string[];
+  correctAnswer?: number;
+  userAnswer?: number | null;
+  isCorrect?: boolean;
+  explanation?: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  timeSpent?: number;
+}
+
+export interface SkillQuizAttempt {
+  attemptId: string;
+  skillName: string;
+  courseName?: string;
+  weekTopic?: string;
+  questions: SkillQuizQuestion[];
+  totalQuestions: number;
+  attemptNumber: number;
+  experienceLevel: string;
+  difficulty: string;
+}
+
+export interface SkillQuizResult {
+  attemptId: string;
+  score: number;
+  totalQuestions: number;
+  percentage: number;
+  passed: boolean;
+  totalTimeSpent: number;
+  averageTimePerQuestion: number;
+  aiFeedback?: {
+    summary: string;
+    strengths: string[];
+    areasToImprove: string[];
+    recommendedTopics: string[];
+    encouragement: string;
+  };
+  questions: SkillQuizQuestion[];
+  attemptNumber: number;
+}
+
+export interface SkillQuizHistoryItem {
+  _id: string;
+  score: number;
+  totalQuestions: number;
+  percentage: number;
+  passed: boolean;
+  totalTimeSpent: number;
+  completedAt: string;
+  attemptNumber: number;
+  aiFeedback?: any;
+}
+
+export const skillQuizApi = {
+  // Generate a new AI-powered quiz
+  generate: (data: {
+    skillName: string;
+    courseId?: string;
+    courseName?: string;
+    weekNumber?: number;
+    weekTopic?: string;
+    taskId?: string;
+    questionCount?: number;
+    difficulty?: 'easy' | 'medium' | 'hard';
+  }) =>
+    apiCall<{ success: boolean; data: SkillQuizAttempt }>('/skill-quiz/generate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Submit answer for a single question
+  submitAnswer: (data: {
+    attemptId: string;
+    questionId: string;
+    answer: number;
+    timeSpent: number;
+  }) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        isCorrect: boolean;
+        correctAnswer: number;
+        explanation: string;
+      };
+    }>('/skill-quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Submit complete quiz
+  submit: (data: {
+    attemptId: string;
+    answers?: Array<{ questionId: string; answer: number; timeSpent: number }>;
+    totalTimeSpent: number;
+  }) =>
+    apiCall<{ success: boolean; data: SkillQuizResult }>('/skill-quiz/submit', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Get quiz history for a skill
+  getHistory: (skillName: string, params?: { limit?: number; courseId?: string; weekNumber?: number }) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        attempts: SkillQuizHistoryItem[];
+        totalAttempts: number;
+        bestScore: number;
+        bestAttemptId: string | null;
+      };
+    }>(`/skill-quiz/history/${encodeURIComponent(skillName)}${
+      params ? `?${new URLSearchParams(params as any).toString()}` : ''
+    }`),
+
+  // Get specific attempt details
+  getAttempt: (attemptId: string) =>
+    apiCall<{ success: boolean; data: any }>(`/skill-quiz/attempt/${attemptId}`),
+
+  // Get user's quiz stats
+  getStats: () =>
+    apiCall<{
+      success: boolean;
+      data: {
+        totalQuizzes: number;
+        totalQuestions: number;
+        totalCorrect: number;
+        avgPercentage: number;
+        totalTimeSpent: number;
+        passedCount: number;
+        skillsPracticed: number;
+        passRate: number;
+        recentAttempts: any[];
+      };
+    }>('/skill-quiz/stats'),
+};
+
+// Placement Preparation API
+export const placementPrepApi = {
+  // Get all DSA categories
+  getDSACategories: () =>
+    apiCall<{
+      success: boolean;
+      data: Array<{
+        id: string;
+        name: string;
+        icon: string;
+        description: string;
+        topicsCount: number;
+        topics: Array<{
+          id: string;
+          name: string;
+          difficulty: string;
+          timeComplexity: string;
+        }>;
+      }>;
+    }>('/placement/dsa/categories'),
+
+  // Get specific DSA topic with visualization data
+  getDSATopic: (categoryId: string, topicId: string) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        id: string;
+        name: string;
+        category: string;
+        categoryId: string;
+        difficulty: string;
+        timeComplexity: string;
+        spaceComplexity: string;
+        description: string;
+        steps: Array<{
+          step: number;
+          title: string;
+          description: string;
+          code: string;
+          visualization: any;
+        }>;
+        fullCode: string;
+      };
+    }>(`/placement/dsa/topic/${categoryId}/${topicId}`),
+
+  // Save DSA learning progress
+  saveDSAProgress: (data: {
+    topicId: string;
+    topicName: string;
+    category: string;
+    mode: string;
+    timeSpent: number;
+    stepsCompleted: number;
+    totalSteps: number;
+  }) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        dsaOverallScore: number;
+        dsaTopicsCompleted: number;
+        currentStreak: number;
+      };
+    }>('/placement/dsa/progress', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Get user's DSA progress
+  getDSAUserProgress: () =>
+    apiCall<{
+      success: boolean;
+      data: Array<{
+        id: string;
+        name: string;
+        icon: string;
+        topics: Array<{
+          id: string;
+          name: string;
+          difficulty: string;
+          masteryLevel: string;
+          conceptClarity: number;
+          visualLearnsCompleted: number;
+          lastPracticed: string | null;
+        }>;
+      }>;
+    }>('/placement/dsa/user-progress'),
+
+  // Get all aptitude categories
+  getAptitudeCategories: () =>
+    apiCall<{
+      success: boolean;
+      data: Array<{
+        id: string;
+        name: string;
+        icon: string;
+        subcategories: Array<{
+          id: string;
+          name: string;
+          questionsCount: number;
+        }>;
+      }>;
+    }>('/placement/aptitude/categories'),
+
+  // Generate aptitude test
+  generateAptitudeTest: (data: {
+    categoryId: string;
+    subcategoryId?: string;
+    questionCount?: number;
+  }) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        testId: string;
+        category: string;
+        subcategory: string;
+        questions: Array<{
+          id: string;
+          question: string;
+          options: string[];
+        }>;
+        totalQuestions: number;
+        timeLimit: number;
+      };
+    }>('/placement/aptitude/generate-test', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Submit aptitude test
+  submitAptitudeTest: (data: {
+    categoryId: string;
+    subcategoryId?: string;
+    answers: Array<{
+      questionId: string;
+      answer: number;
+      timeSpent: number;
+    }>;
+    totalTimeSpent: number;
+  }) =>
+    apiCall<{
+      success: boolean;
+      data: {
+        testId: string;
+        correctCount: number;
+        totalQuestions: number;
+        percentage: number;
+        passed: boolean;
+        answers: Array<{
+          questionId: string;
+          question: string;
+          options: string[];
+          correctAnswer: number;
+          userAnswer: number;
+          isCorrect: boolean;
+          timeSpent: number;
+          explanation: string;
+          shortcutMethod: string;
+        }>;
+      };
+    }>('/placement/aptitude/submit-test', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Get overall placement progress
+  getProgress: () =>
+    apiCall<{
+      success: boolean;
+      data: {
+        dsaOverallScore: number;
+        dsaTopicsCompleted: number;
+        dsaTotalPracticeTime: number;
+        dsaProgress: any[];
+        aptitudeOverallScore: number;
+        aptitudeTestsTaken: number;
+        aptitudeProgress: any[];
+        interviewReadinessScore: number;
+        currentStreak: number;
+        longestStreak: number;
+        weakDSATopics: string[];
+        weakAptitudeCategories: string[];
+        recentTests: any[];
+      };
+    }>('/placement/progress'),
+};
+
+// Generic API client for simple requests
+export const api = {
+  get: async (endpoint: string) => {
+    const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`);
+    if (!response.ok) {
+      throw new Error(`API Error: ${response.statusText}`);
+    }
+    return response.json();
+  },
+  
+  post: async (endpoint: string, data?: any) => {
+    const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, {
+      method: 'POST',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    if (!response.ok) {
+      throw new Error(`API Error: ${response.statusText}`);
+    }
+    return response.json();
+  },
+  
+  put: async (endpoint: string, data?: any) => {
+    const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, {
+      method: 'PUT',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    if (!response.ok) {
+      throw new Error(`API Error: ${response.statusText}`);
+    }
+    return response.json();
+  },
+  
+  delete: async (endpoint: string) => {
+    const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      throw new Error(`API Error: ${response.statusText}`);
+    }
+    return response.json();
+  },
+};

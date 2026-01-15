@@ -1,18 +1,70 @@
 import axios from 'axios';
 
 const GITHUB_API_BASE = 'https://api.github.com';
+const GITHUB_OAUTH_BASE = 'https://github.com/login/oauth';
 
 class GitHubService {
-  getHeaders() {
-    const token = process.env.GITHUB_TOKEN;
+  getHeaders(accessToken = null) {
+    const token = accessToken || process.env.GITHUB_TOKEN;
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  async getUserProfile(username) {
+  /**
+   * OAuth Methods
+   */
+  getAuthUrl(state) {
+    const clientId = process.env.GITHUB_CLIENT_ID;
+    const redirectUri = process.env.GITHUB_REDIRECT_URI || 'http://localhost:8080/auth/github/callback';
+    const scope = 'read:user,repo';
+    
+    return `${GITHUB_OAUTH_BASE}/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
+  }
+
+  async exchangeCodeForToken(code) {
+    try {
+      const response = await axios.post(
+        `${GITHUB_OAUTH_BASE}/access_token`,
+        {
+          client_id: process.env.GITHUB_CLIENT_ID,
+          client_secret: process.env.GITHUB_CLIENT_SECRET,
+          code,
+        },
+        {
+          headers: { Accept: 'application/json' },
+        }
+      );
+      
+      return response.data.access_token;
+    } catch (error) {
+      console.error('Error exchanging GitHub code:', error.response?.data || error.message);
+      throw new Error('Failed to authenticate with GitHub');
+    }
+  }
+
+  async getAuthenticatedUser(accessToken) {
+    try {
+      const response = await axios.get(`${GITHUB_API_BASE}/user`, {
+        headers: this.getHeaders(accessToken),
+      });
+      
+      return {
+        username: response.data.login,
+        name: response.data.name,
+        email: response.data.email,
+        avatar: response.data.avatar_url,
+        bio: response.data.bio,
+      };
+    } catch (error) {
+      console.error('Error getting authenticated user:', error.response?.data || error.message);
+      throw new Error('Failed to fetch user profile');
+    }
+  }
+
+  async getUserProfile(username, accessToken = null) {
     try {
       console.log(`📡 Fetching GitHub user: ${username}`);
       const response = await axios.get(`${GITHUB_API_BASE}/users/${username}`, {
-        headers: this.getHeaders(),
+        headers: this.getHeaders(accessToken),
         timeout: 10000,
       });
       console.log(`✅ GitHub user fetched: ${response.data.login}`);
@@ -25,6 +77,83 @@ class GitHubService {
         throw new Error('GitHub API rate limit exceeded');
       }
       throw new Error('Failed to fetch GitHub profile');
+    }
+  }
+
+  /**
+   * Get user contribution calendar (365 days)
+   * Returns array of { date, count } objects
+   */
+  async getContributionCalendar(username, accessToken = null) {
+    try {
+      const query = `
+        query($username: String!) {
+          user(login: $username) {
+            contributionsCollection {
+              contributionCalendar {
+                totalContributions
+                weeks {
+                  contributionDays {
+                    date
+                    contributionCount
+                  }
+                }
+              }
+            }
+          }
+        }
+      `;
+      
+      const response = await axios.post(
+        'https://api.github.com/graphql',
+        { query, variables: { username } },
+        {
+          headers: this.getHeaders(accessToken),
+        }
+      );
+      
+      const calendar = response.data.data.user.contributionsCollection.contributionCalendar;
+      
+      // Flatten weeks into a single array
+      const contributions = calendar.weeks.flatMap(week =>
+        week.contributionDays.map(day => ({
+          date: day.date,
+          count: day.contributionCount,
+        }))
+      );
+      
+      // Calculate streak
+      const sortedDays = [...contributions].reverse();
+      let currentStreak = 0;
+      let longestStreak = 0;
+      let tempStreak = 0;
+      const today = new Date().toISOString().split('T')[0];
+      let streakActive = true;
+      
+      for (const day of sortedDays) {
+        if (day.count > 0) {
+          tempStreak++;
+          if (streakActive) {
+            currentStreak = tempStreak;
+          }
+          longestStreak = Math.max(longestStreak, tempStreak);
+        } else {
+          if (day.date < today) {
+            streakActive = false;
+          }
+          tempStreak = 0;
+        }
+      }
+      
+      return {
+        totalContributions: calendar.totalContributions,
+        contributions,
+        currentStreak,
+        longestStreak,
+      };
+    } catch (error) {
+      console.error('Error getting contribution calendar:', error.response?.data || error.message);
+      throw new Error('Failed to fetch contribution calendar');
     }
   }
 

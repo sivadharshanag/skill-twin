@@ -2,6 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import mongoSanitize from 'express-mongo-sanitize';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
 import skillRoutes from './routes/skill.routes.js';
@@ -12,18 +15,82 @@ import jobRoutes from './routes/job.routes.js';
 import applicationRoutes from './routes/application.routes.js';
 import recruiterRoutes from './routes/recruiter.routes.js';
 import resumeRoutes from './routes/resume.routes.js';
+import onboardingRoutes from './routes/onboarding.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
+import practiceRoutes from './routes/practice.routes.js';
+import learningRoutes from './routes/learning.routes.js';
+import integrationRoutes from './routes/integration.routes.js';
+import cognitiveRoutes from './routes/cognitive.routes.js';
+import codeMirrorRoutes from './routes/codeMirror.routes.js';
+import pressureRoutes from './routes/pressure.routes.js';
+import interviewRoutes from './routes/interview.routes.js';
+import courseRoutes from './routes/course.routes.js';
+import quizRoutes from './routes/quiz.routes.js';
+import skillQuizRoutes from './routes/skillQuiz.routes.js';
+import placementRoutes from './routes/placement.routes.js';
+import { startAllEmailJobs } from './jobs/emailScheduler.js';
+import { startSkillDecayJob } from './jobs/skillDecay.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// Middleware
+// Security Middleware
+app.use(helmet());
+app.use(mongoSanitize());
+
+// Environment-aware CORS configuration
+const allowedOrigins = process.env.NODE_ENV === 'production'
+  ? (process.env.FRONTEND_URL || '').split(',')
+  : ['http://localhost:8080', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:5173'];
+
 app.use(cors({
-  origin: ['http://localhost:8080', 'http://localhost:8081', 'http://localhost:8082'],
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, Postman, etc.)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true
 }));
-app.use(express.json());
+
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Rate Limiting
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // 100 requests per window per IP
+  message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 login attempts per window
+  message: 'Too many authentication attempts, please try again after 15 minutes.',
+  skipSuccessfulRequests: true,
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 50, // 50 AI requests per hour
+  message: 'AI request limit exceeded. Please try again later.',
+});
+
+// Apply rate limiters
+app.use('/api/', generalLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/ai/', aiLimiter);
+app.use('/api/practice/challenge', aiLimiter);
+app.use('/api/resume/analyze', aiLimiter);
 
 // MongoDB Connection
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/skilltwin')
@@ -45,6 +112,19 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/resume', resumeRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/practice', practiceRoutes);
+app.use('/api/learning', learningRoutes);
+app.use('/api/integrations', integrationRoutes);
+app.use('/api/cognitive', cognitiveRoutes);
+app.use('/api/code-mirror', codeMirrorRoutes);
+app.use('/api/pressure', pressureRoutes);
+app.use('/api/interview', interviewRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/quizzes', quizRoutes);
+app.use('/api/skill-quiz', skillQuizRoutes);
+app.use('/api/placement', placementRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -54,4 +134,21 @@ app.get('/api/health', (req, res) => {
 // Start server
 app.listen(PORT, () => {
   console.log(`🚀 SkillTwin Backend running on port ${PORT}`);
+  console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🔒 Security: Helmet enabled, Rate limiting active`);
+  
+  // Start scheduled jobs
+  console.log('⏰ Starting scheduled jobs...');
+  startAllEmailJobs();
+  startSkillDecayJob();
+  console.log('✅ All scheduled jobs started');
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('SIGTERM signal received: closing HTTP server');
+  mongoose.connection.close(false, () => {
+    console.log('MongoDB connection closed');
+    process.exit(0);
+  });
 });

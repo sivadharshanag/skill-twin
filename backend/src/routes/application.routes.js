@@ -2,6 +2,7 @@ import express from 'express';
 import Application from '../models/Application.model.js';
 import Job from '../models/Job.model.js';
 import geminiService from '../services/gemini.service.js';
+import { validate, createApplicationSchema } from '../middleware/validation.js';
 
 const router = express.Router();
 

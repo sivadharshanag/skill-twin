@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { useAuth } from "@/context/AuthContext";
-import { aiApi } from "@/lib/api";
+import { aiApi, userApi, skillsApi } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { ResumeUpload } from "@/components/shared/ResumeUpload";
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,13 @@ interface Certification {
   credentialUrl: string;
 }
 
+interface Education {
+  degree: string;
+  university: string;
+  year: number;
+  major: string;
+}
+
 const Profile = () => {
   const { user, updateProfile } = useAuth();
   const { toast } = useToast();
@@ -79,7 +86,7 @@ const Profile = () => {
     resumeFileName: '',
     skills: [] as string[],
     experiences: [] as Experience[],
-    education: '',
+    education: { degree: '', university: '', year: 0, major: '' } as Education,
     githubUsername: '',
     leetcodeUsername: '',
     yearsOfExperience: 0,
@@ -141,29 +148,58 @@ const Profile = () => {
     
     setLoading(true);
     try {
-      const response = await fetch(`http://localhost:3001/api/users/${user._id}`);
-      const data = await response.json();
+      const data = await userApi.getProfile();
       
-      if (data.success) {
+      // Also fetch skills from Skill model
+      let extractedSkills: string[] = [];
+      try {
+        const skillsData = await skillsApi.getAll(user._id);
+        if (Array.isArray(skillsData) && skillsData.length > 0) {
+          extractedSkills = skillsData.map((s: any) => s.name);
+        }
+      } catch (e) {
+        console.log('No skills found in Skill model');
+      }
+      
+      if (data) {
+        // Merge skills from User model and Skill model
+        const allSkills = [...new Set([...(data.skills || []), ...extractedSkills])];
+        
+        // Handle education - it can be an object or a string (legacy)
+        let educationData: Education = { degree: '', university: '', year: 0, major: '' };
+        if (data.education) {
+          if (typeof data.education === 'object') {
+            educationData = {
+              degree: data.education.degree || '',
+              university: data.education.university || '',
+              year: data.education.year || 0,
+              major: data.education.major || ''
+            };
+          } else if (typeof data.education === 'string') {
+            // Legacy string format - try to parse it
+            educationData = { degree: data.education, university: '', year: 0, major: '' };
+          }
+        }
+        
         setProfile({
           resume: null,
-          resumeUrl: data.data.resumeUrl || '',
-          resumeFileName: data.data.resumeFileName || '',
-          skills: data.data.skills || [],
-          experiences: data.data.experiences || [],
-          education: data.data.education || '',
-          githubUsername: data.data.githubUsername || '',
-          leetcodeUsername: data.data.leetcodeUsername || '',
-          yearsOfExperience: data.data.yearsOfExperience || 0,
-          bio: data.data.bio || '',
-          location: data.data.location || '',
-          linkedinUrl: data.data.linkedinUrl || '',
-          portfolioUrl: data.data.portfolioUrl || '',
-          projects: data.data.projects || [],
-          certifications: data.data.certifications || [],
+          resumeUrl: data.resumeUrl || data.resumePath || '',
+          resumeFileName: data.resumeFileName || '',
+          skills: allSkills,
+          experiences: data.experiences || [],
+          education: educationData,
+          githubUsername: data.githubUsername || '',
+          leetcodeUsername: data.leetcodeUsername || '',
+          yearsOfExperience: data.yearsOfExperience || 0,
+          bio: data.bio || '',
+          location: data.location || '',
+          linkedinUrl: data.linkedinUrl || '',
+          portfolioUrl: data.portfolioUrl || '',
+          projects: data.projects || [],
+          certifications: data.certifications || [],
         });
-        setGithubAnalysis(data.data.githubAnalysis || null);
-        setLeetcodeStats(data.data.leetcodeStats || null);
+        setGithubAnalysis(data.githubAnalysis || null);
+        setLeetcodeStats(data.leetcodeStats || null);
       }
     } catch (error) {
       console.error('Error fetching profile:', error);
@@ -183,7 +219,7 @@ const Profile = () => {
       profile.yearsOfExperience > 0,
       profile.skills.length > 0,
       profile.experiences.length > 0,
-      profile.education,
+      profile.education.degree || profile.education.university, // Check if any education data exists
       profile.projects.length > 0,
       profile.certifications.length > 0,
       profile.githubUsername,
@@ -203,26 +239,17 @@ const Profile = () => {
 
     setUploadingAvatar(true);
     try {
-      const formData = new FormData();
-      formData.append('avatar', file);
-
-      const response = await fetch(`http://localhost:3001/api/users/${user?._id}/avatar`, {
-        method: 'POST',
-        body: formData,
+      // TODO: Implement avatar upload endpoint
+      toast({
+        title: "Not implemented",
+        description: "Avatar upload coming soon",
+        variant: "destructive",
       });
-
-      const data = await response.json();
-      if (data.success) {
-        updateProfile({ avatar: data.data.avatarUrl });
-        toast({
-          title: "Success",
-          description: "Avatar updated successfully",
-        });
-      }
     } catch (error) {
       toast({
-        title: "Info",
-        description: "Avatar upload feature coming soon",
+        title: "Error",
+        description: "Failed to upload avatar",
+        variant: "destructive",
       });
     } finally {
       setUploadingAvatar(false);
@@ -289,13 +316,13 @@ const Profile = () => {
         setGithubAnalysis(response.data);
         toast({
           title: "GitHub analyzed successfully",
-          description: `Found ${response.data.repositoryCount} repositories`,
+          description: `Found ${response.data.profileData.publicRepos} repositories`,
         });
       }
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to analyze GitHub profile",
+        description: error.response?.data?.error || "Failed to analyze GitHub profile",
         variant: "destructive",
       });
     } finally {
@@ -335,22 +362,16 @@ const Profile = () => {
   };
 
   const handleSaveProfile = async () => {
+    if (!user) return;
     setSaving(true);
     try {
-      const response = await fetch(`http://localhost:3001/api/users/${user?._id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...profile,
-          githubAnalysis,
-          leetcodeStats,
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success) {
+      const data = await userApi.updateProfile(user._id, {
+        ...profile,
+        githubAnalysis,
+        leetcodeStats,
+      } as any);
+      
+      if (data) {
         toast({
           title: "Success",
           description: "Profile updated successfully",
@@ -692,7 +713,7 @@ const Profile = () => {
               onAnalysisComplete={(analysis) => {
                 toast({
                   title: "Resume Analyzed!",
-                  description: `Extracted ${analysis.skills?.length || 0} skills from your resume.`,
+                  description: `Extracted ${analysis.skills?.length || 0} skills, ${analysis.projects?.length || 0} projects, and ${analysis.experiences?.length || 0} experiences`,
                 });
                 // Refresh profile data
                 fetchProfile();
@@ -868,16 +889,68 @@ const Profile = () => {
               Education
             </CardTitle>
             <CardDescription>
-              Add your educational background
+              Your educational background {profile.education.degree && '(auto-filled from resume)'}
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Textarea
-              value={profile.education}
-              onChange={(e) => setProfile(prev => ({ ...prev, education: e.target.value }))}
-              placeholder="e.g., Bachelor of Science in Computer Science, University Name, 2020"
-              rows={4}
-            />
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Degree</Label>
+                <Input
+                  value={profile.education.degree}
+                  onChange={(e) => setProfile(prev => ({ 
+                    ...prev, 
+                    education: { ...prev.education, degree: e.target.value } 
+                  }))}
+                  placeholder="e.g., Bachelor of Science"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Major / Field of Study</Label>
+                <Input
+                  value={profile.education.major}
+                  onChange={(e) => setProfile(prev => ({ 
+                    ...prev, 
+                    education: { ...prev.education, major: e.target.value } 
+                  }))}
+                  placeholder="e.g., Computer Science"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>University / Institution</Label>
+                <Input
+                  value={profile.education.university}
+                  onChange={(e) => setProfile(prev => ({ 
+                    ...prev, 
+                    education: { ...prev.education, university: e.target.value } 
+                  }))}
+                  placeholder="e.g., Stanford University"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Graduation Year</Label>
+                <Input
+                  type="number"
+                  value={profile.education.year || ''}
+                  onChange={(e) => setProfile(prev => ({ 
+                    ...prev, 
+                    education: { ...prev.education, year: parseInt(e.target.value) || 0 } 
+                  }))}
+                  placeholder="e.g., 2024"
+                />
+              </div>
+            </div>
+            {/* Display summary if filled */}
+            {(profile.education.degree || profile.education.university) && (
+              <div className="p-4 bg-muted rounded-lg">
+                <p className="text-sm text-muted-foreground">
+                  <strong>{profile.education.degree}</strong>
+                  {profile.education.major && ` in ${profile.education.major}`}
+                  {profile.education.university && ` from ${profile.education.university}`}
+                  {profile.education.year > 0 && ` (${profile.education.year})`}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -1199,15 +1272,15 @@ const Profile = () => {
               <div className="grid grid-cols-3 gap-4 p-4 bg-muted rounded-lg">
                 <div>
                   <p className="text-sm text-muted-foreground">Repositories</p>
-                  <p className="text-2xl font-bold">{githubAnalysis.repositoryCount || 0}</p>
+                  <p className="text-2xl font-bold">{githubAnalysis.profileData?.publicRepos || 0}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Contributions</p>
-                  <p className="text-2xl font-bold">{githubAnalysis.contributionScore || 0}</p>
+                  <p className="text-sm text-muted-foreground">Overall Score</p>
+                  <p className="text-2xl font-bold">{githubAnalysis.overallScore || 0}</p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Top Language</p>
-                  <p className="text-2xl font-bold">{githubAnalysis.topLanguage || 'N/A'}</p>
+                  <p className="text-2xl font-bold">{githubAnalysis.topLanguages?.[0]?.language || 'N/A'}</p>
                 </div>
               </div>
             )}

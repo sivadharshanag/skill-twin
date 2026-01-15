@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+export const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
 /**
  * Authentication middleware to verify JWT tokens
@@ -39,6 +39,9 @@ export const authenticate = (req, res, next) => {
   }
 };
 
+// Export auth as alias for authenticate
+export const auth = authenticate;
+
 /**
  * Optional authentication - continues even if no token
  * Used for routes that work differently for authenticated users
@@ -64,4 +67,5 @@ export const optionalAuth = (req, res, next) => {
   }
 };
 
-export { JWT_SECRET };
+// Export with alias for compatibility
+export const authenticateToken = authenticate;

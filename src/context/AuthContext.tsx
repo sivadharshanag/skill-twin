@@ -51,6 +51,8 @@ interface AuthContextType {
   signup: (name: string, email: string, password: string, role: 'student' | 'recruiter') => Promise<void>;
   logout: () => void;
   verifyToken: () => Promise<boolean>;
+  updateProfile: (updates: Partial<UserProfile>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -189,6 +191,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const updateProfile = (updates: Partial<UserProfile>) => {
+    if (user) {
+      setUser({ ...user, ...updates });
+    }
+  };
+
+  const refreshUser = async () => {
+    if (token) {
+      await verifyTokenAndLoadUser(token);
+    }
+  };
+
   return (
     <AuthContext.Provider value={{
       user,
@@ -199,6 +213,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       signup,
       logout,
       verifyToken,
+      updateProfile,
+      refreshUser,
     }}>
       {children}
     </AuthContext.Provider>

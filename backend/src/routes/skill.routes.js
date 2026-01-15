@@ -2,6 +2,7 @@ import express from 'express';
 import Skill from '../models/Skill.model.js';
 import User from '../models/User.model.js';
 import Activity from '../models/Activity.model.js';
+import { validate, createSkillSchema, practiceSkillSchema } from '../middleware/validation.js';
 
 const router = express.Router();
 
@@ -34,7 +35,7 @@ router.get('/:userId/:skillId', async (req, res) => {
 });
 
 // Practice a skill (simulate learning)
-router.post('/practice/:userId/:skillId', async (req, res) => {
+router.post('/practice/:userId/:skillId', validate(practiceSkillSchema), async (req, res) => {
   try {
     const { activityType = 'quiz', duration = 30, performance = 'good' } = req.body;
     

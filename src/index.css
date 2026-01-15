@@ -5,7 +5,9 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  /* Default / Neon Theme */
+  :root,
+  .theme-neon {
     --background: 222 47% 11%;
     --foreground: 220 14% 91%;
 
@@ -41,6 +43,7 @@
     --caution: 38 92% 50%;
     --warning: 0 84% 60%;
     --insight: 217 91% 60%;
+    --danger: 0 84% 60%;
 
     --sidebar-background: 222 47% 9%;
     --sidebar-foreground: 220 14% 91%;
@@ -50,6 +53,104 @@
     --sidebar-accent-foreground: 220 14% 91%;
     --sidebar-border: 215 28% 17%;
     --sidebar-ring: 217 91% 60%;
+  }
+
+  /* Dark Theme - More neutral, less vibrant */
+  .theme-dark {
+    --background: 224 14% 8%;
+    --foreground: 210 14% 93%;
+
+    --card: 224 14% 10%;
+    --card-foreground: 210 14% 93%;
+
+    --popover: 224 14% 10%;
+    --popover-foreground: 210 14% 93%;
+
+    --primary: 210 40% 50%;
+    --primary-foreground: 210 14% 98%;
+
+    --secondary: 220 14% 16%;
+    --secondary-foreground: 210 14% 93%;
+
+    --muted: 220 14% 16%;
+    --muted-foreground: 218 10% 55%;
+
+    --accent: 210 40% 50%;
+    --accent-foreground: 210 14% 93%;
+
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 210 14% 93%;
+
+    --border: 220 14% 18%;
+    --input: 220 14% 18%;
+    --ring: 210 40% 50%;
+
+    --radius: 0.75rem;
+
+    /* Custom Tokens */
+    --ready: 142 70% 40%;
+    --caution: 38 75% 45%;
+    --warning: 0 70% 50%;
+    --insight: 210 40% 50%;
+    --danger: 0 70% 50%;
+
+    --sidebar-background: 224 14% 6%;
+    --sidebar-foreground: 210 14% 93%;
+    --sidebar-primary: 210 40% 50%;
+    --sidebar-primary-foreground: 210 14% 98%;
+    --sidebar-accent: 220 14% 16%;
+    --sidebar-accent-foreground: 210 14% 93%;
+    --sidebar-border: 220 14% 18%;
+    --sidebar-ring: 210 40% 50%;
+  }
+
+  /* Light Theme */
+  .theme-light {
+    --background: 0 0% 100%;
+    --foreground: 224 14% 10%;
+
+    --card: 0 0% 98%;
+    --card-foreground: 224 14% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 14% 10%;
+
+    --primary: 217 91% 50%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 14% 94%;
+    --secondary-foreground: 224 14% 10%;
+
+    --muted: 220 14% 94%;
+    --muted-foreground: 218 10% 45%;
+
+    --accent: 217 91% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 14% 88%;
+    --input: 220 14% 88%;
+    --ring: 217 91% 50%;
+
+    --radius: 0.75rem;
+
+    /* Custom Tokens */
+    --ready: 142 70% 35%;
+    --caution: 38 92% 45%;
+    --warning: 0 84% 50%;
+    --insight: 217 91% 50%;
+    --danger: 0 84% 50%;
+
+    --sidebar-background: 220 14% 96%;
+    --sidebar-foreground: 224 14% 10%;
+    --sidebar-primary: 217 91% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 90%;
+    --sidebar-accent-foreground: 224 14% 10%;
+    --sidebar-border: 220 14% 88%;
+    --sidebar-ring: 217 91% 50%;
   }
 }
 
@@ -154,4 +255,162 @@
   .glow-ready {
     box-shadow: 0 0 20px hsl(var(--ready) / 0.15);
   }
+
+  /* DSA Playground Custom Styles */
+  .grid-pattern {
+    background-image: linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px),
+                      linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: hsl(var(--muted));
+    border-radius: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  .glow-cyan {
+    box-shadow: 0 0 20px hsl(185 100% 50% / 0.4);
+  }
+
+  .glow-violet {
+    box-shadow: 0 0 20px hsl(270 100% 65% / 0.4);
+  }
+
+  .glow-green {
+    box-shadow: 0 0 20px hsl(145 100% 50% / 0.4);
+  }
+
+  .text-glow-cyan {
+    text-shadow: 0 0 20px hsl(185 100% 50% / 0.6);
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .animate-float {
+    animation: float 2s ease-in-out infinite;
+  }
+
+  /* Aptitude Visualization Custom Styles */
+  .neon-text {
+    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
+  }
+
+  .neon-glow {
+    box-shadow: 0 0 20px hsl(var(--primary) / 0.3);
+  }
+
+  @keyframes pulse-neon {
+    0%, 100% {
+      box-shadow: 0 0 10px hsl(var(--primary) / 0.3);
+    }
+    50% {
+      box-shadow: 0 0 20px hsl(var(--primary) / 0.6);
+    }
+  }
+
+  .animate-pulse-neon {
+    animation: pulse-neon 2s ease-in-out infinite;
+  }
+
+  /* Custom color tokens for aptitude visualizations */
+  .bg-viz-success {
+    background-color: hsl(var(--ready));
+  }
+
+  .bg-viz-warning {
+    background-color: hsl(var(--caution));
+  }
+
+  .bg-viz-error {
+    background-color: hsl(var(--warning));
+  }
+
+  .bg-neon-cyan {
+    background: linear-gradient(135deg, hsl(185 100% 50%), hsl(170 100% 50%));
+  }
+
+  .bg-neon-purple {
+    background: linear-gradient(135deg, hsl(270 100% 65%), hsl(290 100% 65%));
+  }
+
+  /* Cognitive Twin Glass Morphism Styles */
+  .glass-card {
+    @apply bg-card/60 backdrop-blur-xl border border-border/50 rounded-xl;
+    box-shadow: 0 8px 32px hsl(220 40% 4% / 0.4);
+  }
+
+  .glass-card-elevated {
+    @apply bg-card/70 backdrop-blur-2xl border border-border/60 rounded-2xl;
+    box-shadow: 0 16px 48px hsl(220 40% 4% / 0.5);
+  }
+
+  .glow-effect {
+    box-shadow: 0 0 40px hsl(var(--primary) / 0.15);
+  }
+
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+  }
+
+  .insight-card {
+    @apply glass-card p-4 transition-all duration-300;
+  }
+
+  .insight-card:hover {
+    @apply border-primary/30;
+    box-shadow: 0 0 40px hsl(var(--primary) / 0.15);
+  }
+
+  .trend-improving {
+    @apply text-emerald-400;
+  }
+
+  .trend-stable {
+    @apply text-amber-400;
+  }
+
+  .trend-declining {
+    @apply text-rose-400;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 20px hsl(var(--primary) / 0.2);
+    }
+    50% {
+      box-shadow: 0 0 40px hsl(var(--primary) / 0.4);
+    }
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 4s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+  }
+
+  .animate-breathe {
+    animation: breathe 4s ease-in-out infinite;
+  }
 }
+

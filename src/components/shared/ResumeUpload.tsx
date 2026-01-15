@@ -237,7 +237,7 @@ export const ResumeUpload = ({ onAnalysisComplete }: ResumeUploadProps) => {
               <div className="flex-1">
                 <h3 className="text-lg font-semibold text-foreground">Analysis Complete!</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  We've extracted {analysisResult.skills?.length || 0} skills from your resume
+                  We've extracted {analysisResult.skills?.length || 0} skills, {analysisResult.projects?.length || 0} projects, and {analysisResult.experiences?.length || 0} experiences from your resume
                 </p>
               </div>
             </div>

@@ -441,7 +441,7 @@ export const SkillTwinRobot = ({ className }: SkillTwinRobotProps) => {
       
       {/* Speech Bubble */}
       <SpeechBubble 
-        message={currentMessage.text} 
+        message={currentMessage?.text || "Hello! I'm your Skill Twin. Practice skills to help me learn about you!"} 
         isVisible={true}
       />
       

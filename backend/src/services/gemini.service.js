@@ -55,7 +55,7 @@ class GeminiService {
   async generateSkillInsights(skills, readinessScore, weakestSkill, strongestSkill) {
     try {
       return await this.executeWithFallback(async (client) => {
-        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
         const prompt = `You are an AI career coach analyzing a student's skill profile for internship readiness.
 
@@ -100,7 +100,7 @@ Be encouraging but honest. Focus on what matters most for getting interviews.`;
   async generatePersonalizedRoadmap(skills, targetWeeks = 4) {
     try {
       return await this.executeWithFallback(async (client) => {
-        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
         const weakSkills = skills.filter(s => s.status === 'weak' || s.status === 'developing');
         
@@ -185,11 +185,58 @@ Return ONLY a JSON array:
     
     return roadmap;
   }
+  async generateRoadmap(targetRole, currentSkills, durationWeeks = 4) {
+    try {
+      return await this.executeWithFallback(async (genAI) => {
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        
+        const skillList = currentSkills.map(s => `${s.name} (${s.mastery}%)`).join(', ');
+        
+        const prompt = `Create a ${durationWeeks}-week learning roadmap for a ${targetRole}.
+User's current skills: ${skillList}.
 
+Focus on addressing weak areas and building necessary skills for the target role.
+Return ONLY valid JSON in this exact format, no markdown:
+{
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "focus": "Theme of the week",
+      "tasks": [
+        {
+          "title": "Task title",
+          "reason": "Why this task is important given user's role/skills",
+          "duration": "2h",
+          "type": "mandatory",
+          "skillName": "Related Skill Name"
+        }
+      ]
+    }
+  ],
+  "aiAnalysis": {
+    "observation": "Brief observation about user's current status",
+    "impact": "Predicted impact of this roadmap"
+  }
+}`;
+
+        const result = await model.generateContent(prompt);
+        const text = result.response.text();
+        
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          return JSON.parse(jsonMatch[0]);
+        }
+        throw new Error('Failed to parse AI response');
+      });
+    } catch (error) {
+      console.error('Roadmap generation error:', error);
+      throw error; 
+    }
+  }
   async analyzeCodingSession(code, language, problemDescription) {
     try {
       return await this.executeWithFallback(async (client) => {
-        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
         const prompt = `Analyze this ${language} code solution:
 
@@ -253,7 +300,7 @@ Format as JSON:
   async analyzeResume(resumeText) {
     try {
       return await this.executeWithFallback(async (client) => {
-        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
         const prompt = `Analyze this resume and extract detailed information. Return ONLY valid JSON, no markdown formatting.
 
@@ -279,6 +326,16 @@ Extract and return JSON in this exact format:
       "techStack": ["Technology 1", "Technology 2"]
     }
   ],
+  "experiences": [
+    {
+      "company": "Company Name",
+      "role": "Job Title",
+      "startDate": "YYYY-MM or approximate",
+      "endDate": "YYYY-MM or Present",
+      "current": true/false,
+      "description": "Brief description of responsibilities"
+    }
+  ],
   "education": {
     "degree": "Degree name or empty string",
     "university": "University name or empty string",
@@ -297,6 +354,7 @@ Guidelines:
   * 20-39: Mentioned briefly, beginner level, or recently learned
 - Categorize skills accurately: React/Vue/Angular=frontend, Node/Django/Spring=backend, AWS/Azure/Docker=cloud/devops, etc.
 - If projects are mentioned, extract tech stack from descriptions
+- Extract ALL work experiences with company names, roles, and dates
 - Be generous with proficiency for students with strong project work
 - Include soft skills only if exceptionally highlighted (Leadership, Communication)
 
@@ -305,10 +363,23 @@ Return ONLY the JSON object, no other text.`;
         const result = await model.generateContent(prompt);
         let text = result.response.text().trim();
         
+        console.log('📝 Raw Gemini Response (first 2000 chars):', text.substring(0, 2000));
+        
         // Remove markdown code blocks if present
         text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         
-        const analysis = JSON.parse(text);
+        let analysis;
+        try {
+          analysis = JSON.parse(text);
+        } catch (parseError) {
+          console.error('❌ JSON Parse Error:', parseError.message);
+          console.log('📄 Text that failed to parse:', text.substring(0, 500));
+          throw parseError;
+        }
+        
+        console.log('📊 Parsed Analysis - Projects:', analysis.projects?.length || 0);
+        console.log('📊 Parsed Analysis - Experiences:', analysis.experiences?.length || 0);
+        console.log('📊 Parsed Analysis - Education:', analysis.education?.degree || 'None');
         
         // Validate and clean up the response
         if (!analysis.skills || !Array.isArray(analysis.skills)) {
@@ -317,6 +388,10 @@ Return ONLY the JSON object, no other text.`;
         
         if (!analysis.projects || !Array.isArray(analysis.projects)) {
           analysis.projects = [];
+        }
+        
+        if (!analysis.experiences || !Array.isArray(analysis.experiences)) {
+          analysis.experiences = [];
         }
         
         if (!analysis.education) {
@@ -339,29 +414,33 @@ Return ONLY the JSON object, no other text.`;
           yearsExperience: Math.max(0, skill.yearsExperience || 0)
         }));
         
-        console.log(`✅ Resume analyzed: ${analysis.skills.length} skills extracted`);
+        console.log(`✅ Resume analyzed: ${analysis.skills.length} skills, ${analysis.projects.length} projects, ${analysis.experiences.length} experiences extracted`);
         
         return analysis;
       });
     } catch (error) {
       console.error('Resume analysis error:', error);
+      console.log('⚠️ Falling back to enhanced text extraction...');
       
-      // Fallback: Basic keyword extraction
+      // Enhanced fallback: Extract more data from resume text
       const keywords = {
-        frontend: ['react', 'vue', 'angular', 'javascript', 'typescript', 'html', 'css', 'tailwind', 'bootstrap'],
-        backend: ['node', 'express', 'python', 'django', 'flask', 'java', 'spring', 'php', 'laravel'],
-        database: ['mongodb', 'mysql', 'postgresql', 'sql', 'nosql', 'redis', 'firebase'],
-        cloud: ['aws', 'azure', 'gcp', 'docker', 'kubernetes', 'heroku', 'vercel'],
-        mobile: ['react native', 'flutter', 'android', 'ios', 'swift', 'kotlin']
+        frontend: ['react', 'vue', 'angular', 'javascript', 'typescript', 'html', 'css', 'tailwind', 'bootstrap', 'next.js', 'nextjs', 'redux', 'sass', 'less'],
+        backend: ['node', 'express', 'python', 'django', 'flask', 'java', 'spring', 'php', 'laravel', 'golang', 'go', 'rust', 'c#', '.net', 'ruby', 'rails'],
+        database: ['mongodb', 'mysql', 'postgresql', 'sql', 'nosql', 'redis', 'firebase', 'dynamodb', 'cassandra', 'sqlite'],
+        cloud: ['aws', 'azure', 'gcp', 'docker', 'kubernetes', 'heroku', 'vercel', 'netlify', 'digitalocean', 'lambda', 'ec2', 's3'],
+        mobile: ['react native', 'flutter', 'android', 'ios', 'swift', 'kotlin'],
+        tools: ['git', 'github', 'gitlab', 'jenkins', 'ci/cd', 'jira', 'figma', 'postman', 'webpack', 'vite']
       };
       
       const extractedSkills = [];
       const lowerText = resumeText.toLowerCase();
+      const lines = resumeText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
       
+      // Extract skills
       for (const [category, terms] of Object.entries(keywords)) {
         for (const term of terms) {
           if (lowerText.includes(term)) {
-            const count = (lowerText.match(new RegExp(term, 'g')) || []).length;
+            const count = (lowerText.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')) || []).length;
             extractedSkills.push({
               name: term.charAt(0).toUpperCase() + term.slice(1),
               category,
@@ -372,17 +451,594 @@ Return ONLY the JSON object, no other text.`;
         }
       }
       
+      // Try to extract projects (look for project-related patterns)
+      const projects = [];
+      const projectPatterns = [
+        /(?:project|developed|built|created|designed)[\s:]+([A-Z][A-Za-z0-9\s\-]+)/gi,
+        /([A-Z][A-Za-z0-9\s\-]+)(?:\s*[-–]\s*|\s*:\s*)(?:a |an )?(?:web|mobile|full-stack|backend|frontend|app)/gi
+      ];
+      
+      for (const pattern of projectPatterns) {
+        let match;
+        while ((match = pattern.exec(resumeText)) !== null) {
+          const projectName = match[1].trim();
+          if (projectName.length > 3 && projectName.length < 50 && !projects.some(p => p.name === projectName)) {
+            // Try to find tech stack nearby
+            const startIdx = Math.max(0, match.index - 100);
+            const endIdx = Math.min(resumeText.length, match.index + 300);
+            const context = resumeText.substring(startIdx, endIdx).toLowerCase();
+            
+            const techStack = [];
+            for (const terms of Object.values(keywords)) {
+              for (const term of terms) {
+                if (context.includes(term) && !techStack.includes(term)) {
+                  techStack.push(term.charAt(0).toUpperCase() + term.slice(1));
+                }
+              }
+            }
+            
+            projects.push({
+              name: projectName,
+              description: '',
+              techStack: techStack.slice(0, 5)
+            });
+          }
+        }
+      }
+      
+      // Try to extract education
+      let education = { degree: '', university: '', year: 0, major: '' };
+      const degreePatterns = [
+        /(?:bachelor|b\.?s\.?|b\.?tech|b\.?e\.?|master|m\.?s\.?|m\.?tech|phd|diploma)/gi,
+        /(?:computer science|information technology|software engineering|electronics|electrical|mechanical)/gi
+      ];
+      
+      const yearPattern = /(?:20[0-2][0-9]|19[9][0-9])/g;
+      const years = resumeText.match(yearPattern) || [];
+      
+      for (const line of lines) {
+        const lowerLine = line.toLowerCase();
+        if (lowerLine.includes('bachelor') || lowerLine.includes('b.tech') || lowerLine.includes('b.e') || lowerLine.includes('b.s')) {
+          education.degree = 'Bachelor\'s Degree';
+          if (lowerLine.includes('computer')) education.major = 'Computer Science';
+          else if (lowerLine.includes('information')) education.major = 'Information Technology';
+          else if (lowerLine.includes('software')) education.major = 'Software Engineering';
+        } else if (lowerLine.includes('master') || lowerLine.includes('m.tech') || lowerLine.includes('m.s')) {
+          education.degree = 'Master\'s Degree';
+        }
+        
+        // Look for university names (common patterns)
+        if (lowerLine.includes('university') || lowerLine.includes('college') || lowerLine.includes('institute')) {
+          education.university = line.substring(0, 80);
+        }
+      }
+      
+      if (years.length > 0) {
+        education.year = parseInt(years[years.length - 1]); // Usually graduation year is mentioned later
+      }
+      
+      console.log(`⚠️ Fallback extraction: ${extractedSkills.length} skills, ${projects.length} projects, education: ${education.degree || 'none'}`);
+      
       return {
-        skills: extractedSkills.slice(0, 15), // Limit to 15 skills
-        projects: [],
-        education: {
-          degree: '',
-          university: '',
-          year: 0,
-          major: ''
-        },
+        skills: extractedSkills.slice(0, 15),
+        projects: projects.slice(0, 5),
+        experiences: [], // Hard to extract without AI
+        education,
         totalYearsExperience: 0
       };
+    }
+  }
+
+  async generateDailyPlan({ user, goalSkills, personalSkills, goalHours, personalHours, targetRole, learningStyle, focusArea }) {
+    try {
+      const model = this.genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+      
+      const prompt = `Generate a personalized daily learning plan for a student preparing for a ${targetRole} role.
+
+**Student Profile:**
+- Target Role: ${targetRole}
+- Learning Style: ${learningStyle}
+- Focus Area: ${focusArea}
+- Available Time Today: ${goalHours + personalHours} hours (Goal Track: ${goalHours}h, Personal Track: ${personalHours}h)
+
+**Goal Track Skills (70% - Career-focused):**
+${goalSkills.map(s => `- ${s.name} (Mastery: ${s.mastery}%, Category: ${s.category})`).join('\n')}
+
+**Personal Track Skills (30% - Interest-based):**
+${personalSkills.map(s => `- ${s.name} (Mastery: ${s.mastery}%, Category: ${s.category})`).join('\n')}
+
+Generate a practical daily plan with specific tasks. Return ONLY valid JSON in this format:
+{
+  "tasks": [
+    {
+      "skill": "Skill Name",
+      "activity": "Specific activity (e.g., Practice, Read, Build, Review)",
+      "description": "Brief description of what to do",
+      "duration": minutes as number,
+      "track": "goal" or "personal",
+      "priority": "high", "medium", or "low"
+    }
+  ],
+  "focusTip": "One motivational tip for the day"
+}
+
+Guidelines:
+- Prioritize skills with lower mastery levels
+- Mix theory (reading/watching) and practice (coding/building)
+- Include realistic, actionable tasks
+- Balance ${goalHours}h for goal track and ${personalHours}h for personal track
+- Consider learning style: ${learningStyle}
+- Total duration should match available time (${(goalHours + personalHours) * 60} minutes)`;
+
+      const result = await this.executeWithFallback(async (genAI) => {
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        const response = await model.generateContent(prompt);
+        return response.response.text();
+      });
+
+      // Clean and parse JSON
+      let jsonText = result.trim();
+      if (jsonText.startsWith('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.startsWith('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '');
+      }
+      
+      const dailyPlan = JSON.parse(jsonText);
+      return dailyPlan;
+
+    } catch (error) {
+      console.error('Error generating daily plan:', error);
+      
+      // Fallback to simple task generation
+      const tasks = [];
+      const goalMinutes = goalHours * 60;
+      const personalMinutes = personalHours * 60;
+      
+      // Generate goal track tasks
+      if (goalSkills.length > 0) {
+        const timePerGoalSkill = Math.floor(goalMinutes / Math.min(goalSkills.length, 3));
+        goalSkills.slice(0, 3).forEach(skill => {
+          tasks.push({
+            skill: skill.name,
+            activity: skill.mastery < 50 ? 'Learn Basics' : 'Practice',
+            description: skill.mastery < 50 
+              ? `Study fundamentals of ${skill.name}` 
+              : `Work on ${skill.name} coding challenges`,
+            duration: timePerGoalSkill,
+            track: 'goal',
+            priority: skill.mastery < 40 ? 'high' : 'medium'
+          });
+        });
+      }
+      
+      // Generate personal track tasks
+      if (personalSkills.length > 0) {
+        const timePerPersonalSkill = Math.floor(personalMinutes / Math.min(personalSkills.length, 2));
+        personalSkills.slice(0, 2).forEach(skill => {
+          tasks.push({
+            skill: skill.name,
+            activity: 'Explore',
+            description: `Explore ${skill.name} through tutorials or projects`,
+            duration: timePerPersonalSkill,
+            track: 'personal',
+            priority: 'low'
+          });
+        });
+      }
+      
+      return {
+        tasks,
+        focusTip: 'Focus on consistent practice. Small steps lead to big progress!'
+      };
+    }
+  }
+
+  async generateChallenge({ skillName, difficulty, mode, currentMastery }) {
+    // Detect programming language for code generation
+    const detectLanguage = (skill) => {
+      const skillLower = skill.toLowerCase();
+      const languageMap = {
+        'javascript': 'javascript',
+        'js': 'javascript',
+        'typescript': 'typescript',
+        'ts': 'typescript',
+        'python': 'python',
+        'java': 'java',
+        'c++': 'cpp',
+        'cpp': 'cpp',
+        'c#': 'csharp',
+        'go': 'go',
+        'golang': 'go',
+        'rust': 'rust',
+        'ruby': 'ruby',
+        'php': 'php',
+        'swift': 'swift',
+        'kotlin': 'kotlin',
+        'sql': 'sql',
+        'react': 'javascript',
+        'vue': 'javascript',
+        'angular': 'typescript',
+        'node': 'javascript',
+        'express': 'javascript',
+      };
+      
+      for (const [key, lang] of Object.entries(languageMap)) {
+        if (skillLower.includes(key)) return lang;
+      }
+      return 'javascript';
+    };
+    
+    // Check if skill is a coding skill
+    const isCodingSkill = (skill) => {
+      const codingKeywords = [
+        'javascript', 'typescript', 'python', 'java', 'c++', 'cpp', 'c#', 'csharp',
+        'go', 'golang', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'sql',
+        'react', 'vue', 'angular', 'node', 'express', 'mongodb', 'mysql', 'postgresql',
+        'html', 'css', 'sass', 'scss', 'tailwind', 'bootstrap',
+        'django', 'flask', 'spring', 'laravel', 'rails',
+        'algorithm', 'data structure', 'dsa', 'leetcode', 'coding',
+        'api', 'rest', 'graphql', 'backend', 'frontend', 'fullstack', 'full stack',
+        'git', 'docker', 'kubernetes', 'aws', 'azure', 'gcp', 'devops', 'ci/cd',
+        'testing', 'jest', 'mocha', 'pytest', 'junit'
+      ];
+      const skillLower = skill.toLowerCase();
+      return codingKeywords.some(keyword => skillLower.includes(keyword));
+    };
+    
+    const language = detectLanguage(skillName);
+    
+    // Auto-determine mode based on skill type if not explicitly set to coding
+    const actualMode = mode === 'coding' && !isCodingSkill(skillName) ? 'quiz' : mode;
+    
+    // Generate random topic variations for variety
+    const challengeTopics = {
+      'javascript': ['array manipulation', 'string processing', 'object operations', 'async/await', 'closures', 'DOM manipulation', 'event handling', 'error handling', 'array methods (map, filter, reduce)', 'prototype and classes'],
+      'typescript': ['type annotations', 'interfaces', 'generics', 'type guards', 'utility types', 'enums', 'decorators', 'module systems'],
+      'python': ['list comprehensions', 'dictionary operations', 'file handling', 'decorators', 'generators', 'context managers', 'regex', 'OOP concepts'],
+      'react': ['state management', 'hooks (useState, useEffect)', 'component lifecycle', 'props handling', 'conditional rendering', 'event handlers', 'form handling', 'custom hooks'],
+      'node': ['file system operations', 'HTTP server', 'middleware', 'async operations', 'streams', 'modules', 'error handling', 'environment variables'],
+      'sql': ['SELECT queries', 'JOINs', 'aggregations', 'subqueries', 'window functions', 'indexes', 'transactions', 'stored procedures'],
+      'default': ['fundamentals', 'best practices', 'common patterns', 'error handling', 'optimization', 'debugging', 'testing concepts']
+    };
+    
+    // Get random topic for variety
+    const getRandomTopic = (skill) => {
+      const skillLower = skill.toLowerCase();
+      let topics = challengeTopics['default'];
+      for (const [key, topicList] of Object.entries(challengeTopics)) {
+        if (skillLower.includes(key)) {
+          topics = topicList;
+          break;
+        }
+      }
+      return topics[Math.floor(Math.random() * topics.length)];
+    };
+    
+    const randomTopic = getRandomTopic(skillName);
+    const randomSeed = Math.floor(Math.random() * 10000);
+    
+    try {
+      const result = await this.executeWithFallback(async (genAI) => {
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        
+        let prompt;
+        if (actualMode === 'quiz') {
+          prompt = `Generate a ${difficulty} level multiple-choice quiz question about ${skillName}.
+Focus on: ${randomTopic}
+Random seed for variety: ${randomSeed}
+
+The question should test practical understanding, not just theory.
+Make sure this question is DIFFERENT from common questions - be creative!
+
+Return ONLY valid JSON in this exact format:
+{
+  "type": "quiz",
+  "question": "The question text",
+  "options": ["Option A", "Option B", "Option C", "Option D"],
+  "correctIndex": 0,
+  "explanation": "Why this answer is correct",
+  "hint": "A helpful hint without giving away the answer"
+}`;
+        } else {
+          // Coding challenge - language specific
+          prompt = `Generate a UNIQUE ${difficulty} level coding challenge for ${skillName}.
+Specific topic to cover: ${randomTopic}
+Random seed for variety: ${randomSeed}
+The code should be written in ${language}.
+The challenge should be completable in 5-15 minutes.
+Current mastery: ${currentMastery}%
+
+IMPORTANT: Create a DIFFERENT challenge each time. Don't use generic examples!
+Focus on practical, real-world scenarios related to ${randomTopic}.
+
+Return ONLY valid JSON in this exact format:
+{
+  "type": "coding",
+  "title": "Challenge title (specific to ${randomTopic})",
+  "description": "Clear problem description with specific requirements",
+  "language": "${language}",
+  "starterCode": "// Starter code in ${language} with function signature and clear comments",
+  "testCases": [
+    {"input": "test input 1", "expectedOutput": "expected output 1"},
+    {"input": "test input 2", "expectedOutput": "expected output 2"},
+    {"input": "test input 3", "expectedOutput": "expected output 3"}
+  ],
+  "hints": ["Hint 1", "Hint 2", "Hint 3"],
+  "solutionApproach": "Brief explanation of how to solve it"
+}
+
+Make sure the starterCode uses proper ${language} syntax and conventions.`;
+        }
+        
+        const response = await model.generateContent(prompt);
+        return response.response.text();
+      });
+      
+      // Parse JSON response
+      let jsonText = result.trim();
+      if (jsonText.startsWith('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.startsWith('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '');
+      }
+      
+      return JSON.parse(jsonText);
+      
+    } catch (error) {
+      console.error('Error generating challenge:', error);
+      
+      // Language-specific fallback starter code
+      const getStarterCode = (lang, skill) => {
+        const templates = {
+          'python': `# ${skill} Challenge\ndef solution(input_data):\n    # Your code here\n    return input_data`,
+          'java': `// ${skill} Challenge\npublic class Solution {\n    public static Object solution(Object input) {\n        // Your code here\n        return input;\n    }\n}`,
+          'typescript': `// ${skill} Challenge\nfunction solution(input: any): any {\n  // Your code here\n  return input;\n}`,
+          'cpp': `// ${skill} Challenge\n#include <iostream>\nusing namespace std;\n\nstring solution(string input) {\n    // Your code here\n    return input;\n}`,
+          'go': `// ${skill} Challenge\npackage main\n\nfunc solution(input string) string {\n    // Your code here\n    return input\n}`,
+          'rust': `// ${skill} Challenge\nfn solution(input: &str) -> String {\n    // Your code here\n    input.to_string()\n}`,
+          'ruby': `# ${skill} Challenge\ndef solution(input)\n  # Your code here\n  input\nend`,
+          'csharp': `// ${skill} Challenge\npublic class Solution {\n    public static object Solve(object input) {\n        // Your code here\n        return input;\n    }\n}`,
+          'sql': `-- ${skill} Challenge\nSELECT * FROM table_name\nWHERE condition;`,
+          'javascript': `// ${skill} Challenge\nfunction solution(input) {\n  // Your code here\n  return input;\n}`
+        };
+        return templates[lang] || templates['javascript'];
+      };
+      
+      // Fallback challenges
+      if (mode === 'quiz') {
+        return {
+          type: 'quiz',
+          question: `What is a key concept in ${skillName}?`,
+          options: [
+            `Understanding core principles of ${skillName}`,
+            `Memorizing syntax only`,
+            `Avoiding practice`,
+            `Skipping fundamentals`
+          ],
+          correctIndex: 0,
+          explanation: `Mastering ${skillName} requires understanding core principles through consistent practice.`,
+          hint: `Think about what matters most for real-world application.`
+        };
+      } else {
+        return {
+          type: 'coding',
+          title: `${skillName} Practice Challenge`,
+          description: `Write a function that demonstrates your understanding of ${skillName} fundamentals.`,
+          language: language,
+          starterCode: getStarterCode(language, skillName),
+          testCases: [
+            { input: 'test', expectedOutput: 'test' }
+          ],
+          hints: [`Start with the basic structure`, `Consider edge cases`],
+          solutionApproach: `Apply fundamental ${skillName} concepts to solve this problem.`
+        };
+      }
+    }
+  }
+
+  async evaluateAnswer({ skillName, challengeType, challenge, userAnswer, expectedAnswer }) {
+    try {
+      const result = await this.executeWithFallback(async (genAI) => {
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        
+        const prompt = `Evaluate this ${skillName} ${challengeType} answer.
+
+Challenge: ${JSON.stringify(challenge)}
+User's Answer: ${userAnswer}
+Expected: ${expectedAnswer || 'See challenge for correct answer'}
+
+Return ONLY valid JSON:
+{
+  "correct": true/false,
+  "score": 0-100,
+  "feedback": "Constructive feedback on the answer",
+  "hints": ["Improvement hint 1", "Improvement hint 2"],
+  "explanation": "Explanation of the correct approach"
+}
+
+Be encouraging but honest. Focus on learning.`;
+        
+        const response = await model.generateContent(prompt);
+        return response.response.text();
+      });
+      
+      let jsonText = result.trim();
+      if (jsonText.startsWith('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.startsWith('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '');
+      }
+      
+      return JSON.parse(jsonText);
+      
+    } catch (error) {
+      console.error('Error evaluating answer:', error);
+      
+      // Simple fallback evaluation
+      const isCorrect = userAnswer?.toString().toLowerCase() === expectedAnswer?.toString().toLowerCase();
+      return {
+        correct: isCorrect,
+        score: isCorrect ? 100 : 30,
+        feedback: isCorrect ? 'Great job! Your answer is correct.' : 'Not quite right. Review the concept and try again.',
+        hints: ['Review the fundamentals', 'Practice similar problems'],
+        explanation: `The expected answer demonstrates proper ${skillName} understanding.`
+      };
+    }
+  }
+
+  async generatePracticeFeedback({ skillName, previousMastery, newMastery, performanceScore, duration, correctAnswers, totalChallenges }) {
+    try {
+      const result = await this.executeWithFallback(async (genAI) => {
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        
+        const prompt = `Generate encouraging practice session feedback.
+
+Session Summary:
+- Skill: ${skillName}
+- Duration: ${duration} minutes
+- Score: ${correctAnswers}/${totalChallenges} correct (${performanceScore}%)
+- Mastery: ${previousMastery}% → ${newMastery}% (+${newMastery - previousMastery}%)
+
+Return ONLY valid JSON:
+{
+  "summary": "One sentence summary of performance",
+  "strengths": ["What they did well"],
+  "improvements": ["What to focus on next"],
+  "motivation": "An encouraging message",
+  "nextSteps": "Specific suggestion for next practice"
+}`;
+        
+        const response = await model.generateContent(prompt);
+        return response.response.text();
+      });
+      
+      let jsonText = result.trim();
+      if (jsonText.startsWith('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.startsWith('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '');
+      }
+      
+      return JSON.parse(jsonText);
+      
+    } catch (error) {
+      console.error('Error generating feedback:', error);
+      
+      const masteryGain = newMastery - previousMastery;
+      return {
+        summary: `You completed ${duration} minutes of ${skillName} practice with ${performanceScore}% accuracy.`,
+        strengths: [performanceScore >= 70 ? 'Strong problem-solving' : 'Good persistence'],
+        improvements: [performanceScore < 70 ? 'Focus on accuracy' : 'Try harder challenges'],
+        motivation: masteryGain > 0 ? `Great progress! Your mastery increased by ${masteryGain}%!` : 'Keep practicing to improve!',
+        nextSteps: `Continue with ${skillName} practice tomorrow to build retention.`
+      };
+    }
+  }
+
+  /**
+   * Generate text response from prompt (for chat/voice interaction)
+   * @param {string} prompt - The prompt to send to Gemini
+   * @returns {Promise<string>} Generated text response
+   */
+  async generateText(prompt) {
+    try {
+      return await this.executeWithFallback(async (client) => {
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        const result = await model.generateContent(prompt);
+        return result.response.text();
+      });
+    } catch (error) {
+      console.error('Text generation error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Generate learning resources for a skill (AI fallback when pre-built not available)
+   * @param {string} skillName - The skill to generate resources for
+   * @returns {Promise<Array>} Array of learning resources
+   */
+  async generateLearningResources(skillName) {
+    try {
+      return await this.executeWithFallback(async (client) => {
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        
+        const prompt = `Generate a learning guide with 6 high-quality resources for learning "${skillName}".
+
+Include a mix of:
+- Official documentation
+- Video tutorials (YouTube preferred)
+- Interactive tutorials/playgrounds
+- Articles/blogs
+- Cheat sheets
+
+Return ONLY valid JSON array:
+[
+  {
+    "id": "unique-id",
+    "category": "doc|video|interactive|article|cheatsheet",
+    "title": "Resource title",
+    "url": "https://actual-url.com",
+    "provider": "Website/Channel name",
+    "difficulty": "beginner|intermediate|advanced",
+    "estimatedMinutes": 30,
+    "description": "Brief description of what you'll learn",
+    "order": 1
+  }
+]
+
+IMPORTANT:
+- Use REAL, working URLs from well-known sites (MDN, YouTube, official docs, FreeCodeCamp, etc.)
+- Order from beginner to advanced
+- Estimated minutes should be realistic
+- Return exactly 6 resources`;
+
+        const result = await model.generateContent(prompt);
+        let text = result.response.text().trim();
+        
+        // Extract JSON
+        if (text.startsWith('```json')) {
+          text = text.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+        } else if (text.startsWith('```')) {
+          text = text.replace(/```\s*/g, '');
+        }
+        
+        const resources = JSON.parse(text);
+        
+        // Validate and clean up resources
+        return resources.map((r, idx) => ({
+          id: r.id || `ai-${skillName.toLowerCase().replace(/\s+/g, '-')}-${idx + 1}`,
+          category: ['doc', 'video', 'interactive', 'article', 'cheatsheet'].includes(r.category) ? r.category : 'article',
+          title: r.title || `${skillName} Resource ${idx + 1}`,
+          url: r.url || `https://www.google.com/search?q=${encodeURIComponent(skillName)}`,
+          provider: r.provider || 'Various',
+          difficulty: ['beginner', 'intermediate', 'advanced'].includes(r.difficulty) ? r.difficulty : 'beginner',
+          estimatedMinutes: typeof r.estimatedMinutes === 'number' ? r.estimatedMinutes : 30,
+          description: r.description || `Learn ${skillName}`,
+          order: r.order || idx + 1
+        }));
+      });
+    } catch (error) {
+      console.error('Error generating learning resources:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Generic method to generate content from a prompt
+   * Used for quiz generation and other AI features
+   */
+  async generateContent(prompt) {
+    try {
+      return await this.executeWithFallback(async (client) => {
+        const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        const result = await model.generateContent(prompt);
+        return result.response.text();
+      });
+    } catch (error) {
+      console.error('Error generating content:', error);
+      throw error;
     }
   }
 }

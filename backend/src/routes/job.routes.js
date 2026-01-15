@@ -2,6 +2,7 @@ import express from 'express';
 import Job from '../models/Job.model.js';
 import Application from '../models/Application.model.js';
 import RecruiterProfile from '../models/RecruiterProfile.model.js';
+import { validate, createJobSchema } from '../middleware/validation.js';
 
 const router = express.Router();
 
