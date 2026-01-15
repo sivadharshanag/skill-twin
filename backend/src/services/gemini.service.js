@@ -755,26 +755,28 @@ The code should be written in ${language}.
 The challenge should be completable in 5-15 minutes.
 Current mastery: ${currentMastery}%
 
-IMPORTANT: Create a DIFFERENT challenge each time. Don't use generic examples!
-Focus on practical, real-world scenarios related to ${randomTopic}.
+IMPORTANT: 
+- Create a DIFFERENT challenge each time. Don't use generic examples!
+- Focus on practical, real-world scenarios related to ${randomTopic}.
+- Keep it simple and focused - students should understand what to do immediately
+- Provide clear, concise instructions
 
 Return ONLY valid JSON in this exact format:
 {
   "type": "coding",
-  "title": "Challenge title (specific to ${randomTopic})",
-  "description": "Clear problem description with specific requirements for ${skillName}",
+  "title": "Short, clear challenge title",
+  "description": "Clear problem description in 2-3 sentences with specific requirements for ${skillName}",
   "language": "${language}",
-  "starterCode": "// Starter code in ${language} with function signature and clear comments",
+  "starterCode": "// Clean starter code in ${language} with function signature",
   "testCases": [
-    {"input": "test input 1", "expectedOutput": "expected output 1"},
-    {"input": "test input 2", "expectedOutput": "expected output 2"},
-    {"input": "test input 3", "expectedOutput": "expected output 3"}
+    {"input": "simple test 1", "expectedOutput": "output 1"},
+    {"input": "edge case test", "expectedOutput": "output 2"}
   ],
-  "hints": ["Hint 1", "Hint 2", "Hint 3"],
-  "solutionApproach": "Brief explanation of how to solve it"
+  "hints": ["First helpful hint", "Second hint if stuck", "Final hint before solution"],
+  "solutionApproach": "One-sentence approach to solve it"
 }
 
-Make sure the starterCode uses proper ${language} syntax and conventions.`;
+KEEP IT SIMPLE: Only 2 test cases, 3 hints max, and concise descriptions.`;
         }
         
         console.log(`🎯 Generating ${actualMode} challenge for ${skillName} (${language}) - Topic: ${randomTopic}`);
