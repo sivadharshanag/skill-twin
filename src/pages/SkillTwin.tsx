@@ -368,13 +368,22 @@ const SkillTwin = () => {
         {/* Cognitive Twin Features */}
         {showCognitiveTwin && (
           <>
-            {/* 3D Robot Avatar */}
-            <div className="animate-fade-in">
+            {/* 3D Robot Avatar with Voice Chat */}
+            <div className="space-y-4 animate-fade-in">
               <RobotAvatar3D />
               <div className="text-center -mt-4">
                 <p className="text-sm text-muted-foreground">
                   <span className="text-primary">●</span> Online and analyzing...
                 </p>
+              </div>
+              
+              {/* Voice Chat integrated in cognitive section */}
+              <div className="card-surface p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <h4 className="text-sm font-semibold text-foreground">Chat with Your Cognitive Twin</h4>
+                </div>
+                <VoiceChatControls onSendMessage={handleChatMessage} />
               </div>
             </div>
 
@@ -514,17 +523,19 @@ const SkillTwin = () => {
           </div>
         </div>
 
-        {/* Skill Twin Robot with Voice Chat */}
-        <div className="space-y-4">
-          <SkillTwinRobot />
-          <div className="card-surface p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <h4 className="text-sm font-semibold text-foreground">Chat with Your Twin</h4>
+        {/* Show SkillTwinRobot only when cognitive twin is hidden */}
+        {!showCognitiveTwin && (
+          <div className="space-y-4">
+            <SkillTwinRobot />
+            <div className="card-surface p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <h4 className="text-sm font-semibold text-foreground">Chat with Your Twin</h4>
+              </div>
+              <VoiceChatControls onSendMessage={handleChatMessage} />
             </div>
-            <VoiceChatControls onSendMessage={handleChatMessage} />
           </div>
-        </div>
+        )}
 
         {/* Dynamic AI Insight */}
         {strongestSkill && weakestSkill ? (
