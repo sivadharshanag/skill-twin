@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { ProgressBar } from "@/components/shared/ProgressBar";
@@ -102,6 +102,38 @@ const SkillTwin = () => {
   
   const { speak } = useSpeech();
 
+  // Calculate practice streak dynamically when skills change
+  useEffect(() => {
+    const calculateStreak = () => {
+      const sortedDates = skills
+        .filter(s => s.lastPracticed)
+        .map(s => new Date(s.lastPracticed!))
+        .sort((a, b) => b.getTime() - a.getTime());
+      
+      if (sortedDates.length === 0) return 0;
+      
+      let streak = 0;
+      let currentDate = new Date();
+      currentDate.setHours(0, 0, 0, 0);
+      
+      for (const date of sortedDates) {
+        const practiceDate = new Date(date);
+        practiceDate.setHours(0, 0, 0, 0);
+        const diffDays = Math.floor((currentDate.getTime() - practiceDate.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (diffDays === streak) {
+          streak++;
+        } else if (diffDays > streak) {
+          break;
+        }
+      }
+      
+      return streak;
+    };
+    
+    setPracticeStreak(calculateStreak());
+  }, [skills]); // Recalculates when skills change
+
   // Cognitive stats (calculated from skills data)
   const cognitiveStats = useMemo(() => {
     const avgMastery = skills.length > 0 ? Math.round(skills.reduce((acc, s) => acc + s.mastery, 0) / skills.length) : 0;
@@ -155,38 +187,6 @@ const SkillTwin = () => {
     setSelectedSkill(skill);
     setIsModalOpen(true);
   };
-
-  // Calculate practice streak
-  useState(() => {
-    const calculateStreak = () => {
-      const sortedDates = skills
-        .filter(s => s.lastPracticed)
-        .map(s => new Date(s.lastPracticed!))
-        .sort((a, b) => b.getTime() - a.getTime());
-      
-      if (sortedDates.length === 0) return 0;
-      
-      let streak = 0;
-      let currentDate = new Date();
-      currentDate.setHours(0, 0, 0, 0);
-      
-      for (const date of sortedDates) {
-        const practiceDate = new Date(date);
-        practiceDate.setHours(0, 0, 0, 0);
-        const diffDays = Math.floor((currentDate.getTime() - practiceDate.getTime()) / (1000 * 60 * 60 * 24));
-        
-        if (diffDays === streak) {
-          streak++;
-        } else if (diffDays > streak) {
-          break;
-        }
-      }
-      
-      return streak;
-    };
-    
-    setPracticeStreak(calculateStreak());
-  });
 
   // Handle voice chat message
   const handleChatMessage = async (message: string) => {
@@ -785,8 +785,8 @@ const SkillTwin = () => {
             </Button>
           </div>
         )}
-      </>
-    )}
+          </>
+        )}
 
         {/* Not Started Skills - Collapsed Minimal Cards */}
         {notStartedSkills.length > 0 && (

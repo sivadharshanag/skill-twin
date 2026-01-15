@@ -150,6 +150,31 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
 
   const { isAuthenticated } = useAuth();
 
+  // Dynamically recalculate readiness score when skills change
+  useEffect(() => {
+    if (skills.length > 0 && !isLoading) {
+      const totalScore = skills.reduce((sum, skill) => {
+        return sum + (skill.mastery * 0.4 + skill.stability * 0.3 + skill.confidence * 0.2 + skill.retention * 0.1);
+      }, 0);
+      
+      const newReadiness = Math.round(totalScore / skills.length);
+      
+      // Only update if changed to avoid infinite loops
+      if (newReadiness !== readinessScore) {
+        setReadinessScore(newReadiness);
+        
+        // Update risk level based on readiness
+        let newRiskLevel: "low" | "medium" | "high" = "high";
+        if (newReadiness >= 70) newRiskLevel = "low";
+        else if (newReadiness >= 50) newRiskLevel = "medium";
+        
+        if (newRiskLevel !== riskLevel) {
+          setRiskLevel(newRiskLevel);
+        }
+      }
+    }
+  }, [skills, isLoading]); // Recalculates when skills or loading state changes
+
   // Initialize data from API
   useEffect(() => {
     if (isAuthenticated) {
@@ -165,10 +190,20 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
       // Try to get user profile
       const userData = await userApi.getProfile();
       setUser({
-        ...userData,
+        _id: userData._id,
+        name: userData.name,
+        email: userData.email,
         initials: userData.avatar || userData.name.split(' ').map(n => n[0]).join(''),
-        targetRole: userData.onboarding?.targetRole || 'Frontend Developer Intern'
-      } as UserProfile);
+        avatar: userData.avatar,
+        targetRole: userData.onboarding?.targetRole || 'Frontend Developer Intern',
+        onboarding: {
+          completed: userData.onboarding?.completed || false,
+          targetRole: userData.onboarding?.targetRole || 'Frontend Developer Intern',
+          hoursPerDay: userData.onboarding?.hoursPerDay || 2,
+          targetWeeks: 12, // Default 12 weeks, can be calculated from targetTimeline if needed
+          experienceLevel: userData.onboarding?.experienceLevel || 'beginner'
+        }
+      });
       
       // Get skills
       const skillsData = await skillsApi.getAll(userData._id);
@@ -382,14 +417,10 @@ export const SkillTwinProvider = ({ children }: { children: ReactNode }) => {
     setRobotMessage(messages[skill.status], skill.status === "weak" ? "encouragement" : "celebration");
     setRobotMood(skill.status === "weak" ? "concerned" : "excited");
     
-    setTimeout(() => {
-      const newReadiness = calculateReadiness();
-      setReadinessScore(newReadiness);
-      updateRiskLevel(newReadiness);
-    }, 100);
+    // Readiness will recalculate automatically via useEffect when skills update
     
     return null;
-  }, [skills, user?._id, isConnected, calculateReadiness, updateRiskLevel, setRobotMessage]);
+  }, [skills, user?._id, isConnected, setRobotMessage]);
 
   const updateSkill = useCallback((skillId: string, updates: Partial<SkillData>) => {
     setSkills(prevSkills =>
