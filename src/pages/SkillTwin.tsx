@@ -98,6 +98,7 @@ const SkillTwin = () => {
   const [showRadarChart, setShowRadarChart] = useState(false);
   const [practiceStreak, setPracticeStreak] = useState(0);
   const [showCognitiveTwin, setShowCognitiveTwin] = useState(true); // Toggle for cognitive features
+  const [showAllActiveSkills, setShowAllActiveSkills] = useState(false); // Toggle to show all active skills
   
   const { speak } = useSpeech();
 
@@ -268,8 +269,17 @@ const SkillTwin = () => {
       }
     });
     
+    // Limit to 6 skills by default (prioritize weak/developing)
+    if (!showAllActiveSkills) {
+      // First get weak/developing skills
+      const priority = sorted.filter(s => s.status === 'weak' || s.status === 'developing');
+      // Then add strong skills if space available
+      const remaining = sorted.filter(s => s.status === 'strong');
+      return [...priority, ...remaining].slice(0, 6);
+    }
+    
     return sorted;
-  }, [activeSkills, filterStatus, sortBy]);
+  }, [activeSkills, filterStatus, sortBy, showAllActiveSkills]);
 
   // Generate dynamic AI insight based on current state
   const weakestSkill = skills.length > 0 ? skills.reduce((weakest, skill) => {
@@ -619,7 +629,9 @@ const SkillTwin = () => {
                 Active Skills
               </h2>
               <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
-              <span className="text-sm text-muted-foreground">{displayedSkills.length} skills</span>
+              <span className="text-sm text-muted-foreground">
+                {showAllActiveSkills ? `${displayedSkills.length} skills` : `Top ${displayedSkills.length} skills`}
+              </span>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {displayedSkills.map((skill) => (
@@ -748,6 +760,29 @@ const SkillTwin = () => {
                 </Button>
               </div>
             </div>
+            
+            {/* Show All / Show Less Toggle */}
+            {activeSkills.length > 6 && (
+              <div className="flex justify-center">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowAllActiveSkills(!showAllActiveSkills)}
+                  className="gap-2"
+                >
+                  {showAllActiveSkills ? (
+                    <>
+                      <ChevronRight className="w-4 h-4 rotate-90" />
+                      Show Less
+                    </>
+                  ) : (
+                    <>
+                      <ChevronRight className="w-4 h-4 -rotate-90" />
+                      Show All {activeSkills.length} Skills
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           ))}
             </div>
           </>
