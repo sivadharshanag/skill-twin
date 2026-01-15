@@ -661,11 +661,17 @@ Guidelines:
         'angular': 'typescript',
         'node': 'javascript',
         'express': 'javascript',
+        'next': 'javascript',
+        'html': 'javascript',
+        'css': 'javascript',
+        'bootstrap': 'javascript',
       };
       
       for (const [key, lang] of Object.entries(languageMap)) {
         if (skillLower.includes(key)) return lang;
       }
+      // Default to javascript for unknown skills
+      console.log(`⚠️ Unknown language for skill "${skill}", defaulting to JavaScript`);
       return 'javascript';
     };
     
@@ -756,7 +762,7 @@ Return ONLY valid JSON in this exact format:
 {
   "type": "coding",
   "title": "Challenge title (specific to ${randomTopic})",
-  "description": "Clear problem description with specific requirements",
+  "description": "Clear problem description with specific requirements for ${skillName}",
   "language": "${language}",
   "starterCode": "// Starter code in ${language} with function signature and clear comments",
   "testCases": [
@@ -771,6 +777,7 @@ Return ONLY valid JSON in this exact format:
 Make sure the starterCode uses proper ${language} syntax and conventions.`;
         }
         
+        console.log(`🎯 Generating ${actualMode} challenge for ${skillName} (${language}) - Topic: ${randomTopic}`);
         const response = await model.generateContent(prompt);
         return response.response.text();
       });
@@ -783,10 +790,13 @@ Make sure the starterCode uses proper ${language} syntax and conventions.`;
         jsonText = jsonText.replace(/```\s*/g, '');
       }
       
-      return JSON.parse(jsonText);
+      const parsedChallenge = JSON.parse(jsonText);
+      console.log(`✅ Generated ${actualMode} challenge for ${skillName} successfully`);
+      return parsedChallenge;
       
     } catch (error) {
-      console.error('Error generating challenge:', error);
+      console.error(`❌ Error generating challenge for ${skillName}:`, error.message);
+      console.error('Falling back to template challenge');
       
       // Language-specific fallback starter code
       const getStarterCode = (lang, skill) => {
@@ -806,7 +816,7 @@ Make sure the starterCode uses proper ${language} syntax and conventions.`;
       };
       
       // Fallback challenges
-      if (mode === 'quiz') {
+      if (actualMode === 'quiz') {
         return {
           type: 'quiz',
           question: `What is a key concept in ${skillName}?`,
@@ -821,17 +831,18 @@ Make sure the starterCode uses proper ${language} syntax and conventions.`;
           hint: `Think about what matters most for real-world application.`
         };
       } else {
+        console.log(`📝 Using fallback template for ${skillName} in ${language}`);
         return {
           type: 'coding',
-          title: `${skillName} Practice Challenge`,
-          description: `Write a function that demonstrates your understanding of ${skillName} fundamentals.`,
+          title: `${skillName} Practice Challenge - ${randomTopic}`,
+          description: `Write a function that demonstrates your understanding of ${skillName} fundamentals, specifically focusing on ${randomTopic}. Solve this problem using ${language}.`,
           language: language,
           starterCode: getStarterCode(language, skillName),
           testCases: [
             { input: 'test', expectedOutput: 'test' }
           ],
-          hints: [`Start with the basic structure`, `Consider edge cases`],
-          solutionApproach: `Apply fundamental ${skillName} concepts to solve this problem.`
+          hints: [`Start with the basic structure in ${language}`, `Consider edge cases`, `Use ${randomTopic} concepts`],
+          solutionApproach: `Apply fundamental ${skillName} concepts related to ${randomTopic} to solve this problem.`
         };
       }
     }
