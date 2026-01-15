@@ -1508,6 +1508,83 @@ export const placementPrepApi = {
     }>('/placement/progress'),
 };
 
+// Analytics API - Centralized analytics endpoints
+export const analyticsApi = {
+  // Get comprehensive overview dashboard data
+  getOverview: () =>
+    apiCall<{
+      readinessScore: number;
+      riskLevel: 'low' | 'medium' | 'high';
+      totalLearningHours: number;
+      skillStats: {
+        total: number;
+        strong: number;
+        developing: number;
+        weak: number;
+      };
+      skillBreakdown: Array<{
+        category: string;
+        count: number;
+        averageMastery: number;
+      }>;
+      practiceStats: {
+        currentStreak: number;
+        totalSessions: number;
+        recentSessions: number;
+        averageSessionDuration: number;
+      };
+      timeDistribution: {
+        totalMinutes: number;
+        coding: number;
+        learning: number;
+        quizzes: number;
+        other: number;
+      };
+      learningVelocity: {
+        skillsImprovedLast30Days: number;
+        averageMasteryGain: number;
+      };
+      topSkills: Array<{
+        name: string;
+        mastery: number;
+        category: string;
+        status: string;
+      }>;
+      skillsNeedingAttention: Array<{
+        name: string;
+        mastery: number;
+        category: string;
+        status: string;
+        daysSinceLastPractice: number;
+      }>;
+      generatedAt: string;
+    }>('/analytics/overview'),
+
+  // Get detailed skill breakdown by category/technology
+  getSkillBreakdown: () =>
+    apiCall<{
+      categories: Array<{
+        name: string;
+        count: number;
+        avgMastery: number;
+      }>;
+      technologies: Array<{
+        name: string;
+        mastery: number;
+        stability: number;
+        confidence: number;
+        retention: number;
+        status: string;
+        practiceCount: number;
+      }>;
+      statusDistribution: {
+        strong: number;
+        developing: number;
+        weak: number;
+      };
+    }>('/analytics/skill-breakdown'),
+};
+
 // Generic API client for simple requests
 export const api = {
   get: async (endpoint: string) => {

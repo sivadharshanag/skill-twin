@@ -174,16 +174,16 @@ const Overview = () => {
     }
   };
 
-  // Calculate metrics
-  const skillsTracked = skills.length;
-  const strongSkills = skills.filter((s) => s.status === 'strong').length;
-  const developingSkills = skills.filter((s) => s.status === 'developing').length;
-  const weakSkills = skills.filter((s) => s.status === 'weak').length;
+  // Calculate metrics - only from real user skills, no defaults
+  const skillsTracked = skills?.length || 0;
+  const strongSkills = skills?.filter((s) => s.status === 'strong').length || 0;
+  const developingSkills = skills?.filter((s) => s.status === 'developing').length || 0;
+  const weakSkills = skills?.filter((s) => s.status === 'weak').length || 0;
 
-  // Get top skills for preview
-  const topSkills = skills
-    .sort((a, b) => b.mastery - a.mastery)
-    .slice(0, 3);
+  // Get top skills for preview - only show if skills exist
+  const topSkills = skills && skills.length > 0
+    ? skills.sort((a, b) => b.mastery - a.mastery).slice(0, 3)
+    : [];
 
   // Calculate total learning hours
   const totalLearningHours = activities.reduce((total, activity) => {
@@ -320,7 +320,7 @@ const Overview = () => {
         </div>
 
         {/* Skill Decay Warnings */}
-        {skillDecay && skillDecay.count > 0 && (
+        {skillDecay && skillDecay.count > 0 ? (
           <div className="card-surface p-6 border-l-4 border-warning">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-warning/15 flex items-center justify-center flex-shrink-0">
@@ -369,7 +369,21 @@ const Overview = () => {
               </div>
             </div>
           </div>
-        )}
+        ) : skillDecay ? (
+          <div className="card-surface p-6 border-l-4 border-ready">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-ready/15 flex items-center justify-center">
+                <CheckCircle className="w-6 h-6 text-ready" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-foreground">All Skills Fresh!</h3>
+                <p className="text-sm text-muted-foreground">
+                  Great job! All your skills have been practiced recently. Keep up the consistency!
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {/* Today's Daily Plan */}
         {dailyPlan && dailyPlan.availableToday && dailyPlan.tasks && dailyPlan.tasks.length > 0 && (

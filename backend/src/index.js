@@ -28,6 +28,7 @@ import courseRoutes from './routes/course.routes.js';
 import quizRoutes from './routes/quiz.routes.js';
 import skillQuizRoutes from './routes/skillQuiz.routes.js';
 import placementRoutes from './routes/placement.routes.js';
+import analyticsRoutes from './routes/analytics.routes.js';
 import { startAllEmailJobs } from './jobs/emailScheduler.js';
 import { startSkillDecayJob } from './jobs/skillDecay.js';
 
@@ -125,6 +126,7 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/skill-quiz', skillQuizRoutes);
 app.use('/api/placement', placementRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
