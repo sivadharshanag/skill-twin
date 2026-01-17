@@ -304,6 +304,29 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
 }
 
 // User API
+// Helper for FormData requests (file uploads)
+const fetchWithAuthForm = async (url: string, formData: FormData) => {
+  const token = getAuthToken();
+  const headers: HeadersInit = {};
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+  
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Upload failed' }));
+    throw new Error(error.error || 'Upload failed');
+  }
+  
+  return response.json();
+};
+
 export const userApi = {
   getProfile: (userId?: string) => 
     apiCall<User>(`/users/profile`),
@@ -313,6 +336,12 @@ export const userApi = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  
+  uploadAvatar: async (file: File) => {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    return fetchWithAuthForm(`${API_BASE_URL}/users/avatar`, formData);
+  },
   
   completeOnboarding: (userId: string, data: User['onboarding']) =>
     apiCall<User>(`/users/onboarding`, {
