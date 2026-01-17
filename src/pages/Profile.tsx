@@ -107,6 +107,7 @@ const Profile = () => {
   const [analyzingLeetCode, setAnalyzingLeetCode] = useState(false);
   const [leetcodeStats, setLeetcodeStats] = useState<any>(null);
   const [parsingResume, setParsingResume] = useState(false);
+  const [lastResumeAnalysis, setLastResumeAnalysis] = useState<any>(null);
 
   const [newProject, setNewProject] = useState<Project>({
     name: '',
@@ -806,19 +807,121 @@ const Profile = () => {
           <CardContent>
             <ResumeUpload
               onAnalysisComplete={(analysis) => {
+                console.log('📊 Resume Analysis Complete:', analysis);
+                
+                // Save analysis for summary display
+                setLastResumeAnalysis(analysis);
+                
+                // Auto-fill ALL extracted fields
+                setProfile((prev) => ({
+                  ...prev,
+                  // Skills - use skillNames array from analysis
+                  skills: analysis.skillNames || prev.skills,
+                  
+                  // Projects with all details
+                  projects: analysis.projects && analysis.projects.length > 0 
+                    ? analysis.projects 
+                    : prev.projects,
+                  
+                  // Work Experience
+                  experiences: analysis.experiences && analysis.experiences.length > 0
+                    ? analysis.experiences
+                    : prev.experiences,
+                  
+                  // Education (degree, university, year, major)
+                  education: analysis.education || prev.education,
+                  
+                  // Years of Experience
+                  yearsOfExperience: analysis.totalYearsExperience || prev.yearsOfExperience,
+                }));
+                
                 toast({
-                  title: "Resume Analyzed!",
-                  description: `Extracted ${analysis.skills?.length || 0} skills, ${analysis.projects?.length || 0} projects, and ${analysis.experiences?.length || 0} experiences`,
+                  title: "✅ Resume Analyzed Successfully!",
+                  description: `Auto-filled: ${analysis.skillNames?.length || 0} skills, ${analysis.projects?.length || 0} projects, ${analysis.experiences?.length || 0} experiences, education details`,
+                  duration: 5000,
                 });
-                // Refresh profile data
-                fetchProfile();
+                
+                // Refresh to get updated user data from backend
+                setTimeout(() => fetchProfile(), 1000);
               }}
             />
+            
+            {/* Analysis Summary */}
+            {lastResumeAnalysis && (
+              <div className="mt-6 p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
+                  <Sparkles className="h-5 w-5" />
+                  <span>AI Extracted Data Summary</span>
+                </div>
+                
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary">
+                      {lastResumeAnalysis.skillNames?.length || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Skills</div>
+                  </div>
+                  
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary">
+                      {lastResumeAnalysis.projects?.length || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Projects</div>
+                  </div>
+                  
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary">
+                      {lastResumeAnalysis.experiences?.length || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Experiences</div>
+                  </div>
+                  
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary">
+                      {lastResumeAnalysis.readinessScore || 0}%
+                    </div>
+                    <div className="text-xs text-muted-foreground">Readiness</div>
+                  </div>
+                </div>
+                
+                {lastResumeAnalysis.education && (lastResumeAnalysis.education.degree || lastResumeAnalysis.education.university) && (
+                  <div className="pt-2 border-t border-border">
+                    <div className="text-sm font-medium">Education Detected:</div>
+                    <div className="text-sm text-muted-foreground">
+                      {lastResumeAnalysis.education.degree && <span>{lastResumeAnalysis.education.degree}</span>}
+                      {lastResumeAnalysis.education.major && <span> in {lastResumeAnalysis.education.major}</span>}
+                      {lastResumeAnalysis.education.university && <span> from {lastResumeAnalysis.education.university}</span>}
+                      {lastResumeAnalysis.education.year > 0 && <span> ({lastResumeAnalysis.education.year})</span>}
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      // Scroll to skills section
+                      document.getElementById('skills-section')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    View Skills →
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLastResumeAnalysis(null)}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         {/* Skills */}
-        <Card>
+        <Card id="skills-section">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Target className="h-5 w-5" />
