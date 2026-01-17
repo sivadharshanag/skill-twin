@@ -16,7 +16,8 @@ import {
   Building,
   Sparkles,
   BookOpen,
-  Target
+  Target,
+  Share2
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -36,6 +37,7 @@ const studentNavItems = [
   { path: "/roadmap", label: "Roadmap", icon: Map },
   { path: "/courses", label: "Courses", icon: BookOpen },
   { path: "/placement-prep", label: "Placement Prep", icon: Target },
+  { path: "/community-notes", label: "Community Notes", icon: Share2 },
   { path: "/simulations", label: "Simulations", icon: FlaskConical },
   { path: "/opportunities", label: "Opportunities", icon: Briefcase },
 ];
@@ -70,7 +72,7 @@ export const Sidebar = () => {
 
   const userSubtitle = user?.role === 'recruiter' 
     ? 'Recruiter'
-    : (user?.track || 'Software Track');
+    : 'Student';
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-border flex flex-col">
@@ -157,6 +159,14 @@ export const Sidebar = () => {
                 Settings
               </Link>
             </DropdownMenuItem>
+            {user?.role === 'student' && (
+              <DropdownMenuItem asChild>
+                <Link to="/community-notes" className="cursor-pointer">
+                  <Share2 className="w-4 h-4 mr-2" />
+                  Community Notes
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem 
               onClick={handleLogout}

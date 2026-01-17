@@ -302,7 +302,7 @@ Format as JSON:
       return await this.executeWithFallback(async (client) => {
         const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
-        const prompt = `Analyze this resume and extract detailed information. Return ONLY valid JSON, no markdown formatting.
+        const prompt = `Analyze this resume and extract ALL possible information. Return ONLY valid JSON, no markdown formatting.
 
 Resume Text:
 """
@@ -311,6 +311,14 @@ ${resumeText}
 
 Extract and return JSON in this exact format:
 {
+  "bio": "Professional summary, objective, or about section (2-3 sentences)",
+  "location": "City, State/Country (e.g., 'Salem, Tamil Nadu' or 'Bangalore, India')",
+  "email": "email@example.com",
+  "phone": "phone number",
+  "linkedinUrl": "https://linkedin.com/in/username",
+  "githubUsername": "github-username-only (extract from github.com/username or just username)",
+  "leetcodeUsername": "leetcode-username-only (extract from leetcode.com/username or just username)",
+  "portfolioUrl": "personal website or portfolio URL",
   "skills": [
     {
       "name": "Skill Name",
@@ -342,21 +350,39 @@ Extract and return JSON in this exact format:
     "year": graduation year or 0,
     "major": "Major/Field of study or empty string"
   },
+  "certifications": [
+    {
+      "name": "Certification name",
+      "issuer": "Issuing organization (e.g., AWS, Google, Coursera)",
+      "issueDate": "YYYY-MM or empty string",
+      "expiryDate": "YYYY-MM or empty string",
+      "credentialId": "ID or empty string",
+      "credentialUrl": "URL or empty string"
+    }
+  ],
   "totalYearsExperience": number (total professional experience in years)
 }
 
 Guidelines:
-- Extract ALL technical skills mentioned (programming languages, frameworks, tools, cloud platforms, databases)
+- Extract professional summary/bio from top section (Summary, Objective, About, Profile section)
+- Extract location from contact info (City, State format preferred)
+- Extract email, phone number from contact section
+- Extract LinkedIn URL and convert to full URL format if just username provided
+- Extract GitHub username ONLY (no full URL) - look for github.com/username or "GitHub: username"
+- Extract LeetCode username ONLY (no full URL) - look for leetcode.com/username or "LeetCode: username"
+- Extract portfolio/personal website URL (any non-LinkedIn/GitHub URL in contact section)
+- Extract ALL technical skills (programming languages, frameworks, tools, cloud platforms, databases)
 - Proficiency estimation:
   * 80-100: Multiple years of experience, led projects, expert-level keywords
   * 60-79: 1-2 years experience, multiple projects using the skill
   * 40-59: Some projects or coursework, basic to intermediate level
   * 20-39: Mentioned briefly, beginner level, or recently learned
-- Categorize skills accurately: React/Vue/Angular=frontend, Node/Django/Spring=backend, AWS/Azure/Docker=cloud/devops, etc.
-- If projects are mentioned, extract tech stack from descriptions
-- Extract ALL work experiences with company names, roles, and dates
+- Categorize skills: React/Vue/Angular=frontend, Node/Django/Spring=backend, AWS/Azure/Docker=cloud/devops
+- Extract ALL projects with tech stack
+- Extract ALL work experiences with company names, roles, dates
+- Extract ALL certifications with issuer and dates
 - Be generous with proficiency for students with strong project work
-- Include soft skills only if exceptionally highlighted (Leadership, Communication)
+- For missing fields, use empty string "" for text fields, empty array [] for lists, 0 for numbers
 
 Return ONLY the JSON object, no other text.`;
 
@@ -394,6 +420,10 @@ Return ONLY the JSON object, no other text.`;
           analysis.experiences = [];
         }
         
+        if (!analysis.certifications || !Array.isArray(analysis.certifications)) {
+          analysis.certifications = [];
+        }
+        
         if (!analysis.education) {
           analysis.education = {
             degree: '',
@@ -406,6 +436,16 @@ Return ONLY the JSON object, no other text.`;
         if (typeof analysis.totalYearsExperience !== 'number') {
           analysis.totalYearsExperience = 0;
         }
+
+        // Normalize new contact fields
+        if (!analysis.bio) analysis.bio = '';
+        if (!analysis.location) analysis.location = '';
+        if (!analysis.email) analysis.email = '';
+        if (!analysis.phone) analysis.phone = '';
+        if (!analysis.linkedinUrl) analysis.linkedinUrl = '';
+        if (!analysis.githubUsername) analysis.githubUsername = '';
+        if (!analysis.leetcodeUsername) analysis.leetcodeUsername = '';
+        if (!analysis.portfolioUrl) analysis.portfolioUrl = '';
 
         // Normalize education fields from resume text
         const resumeLower = resumeText.toLowerCase();
@@ -687,14 +727,132 @@ Return ONLY the JSON object, no other text.`;
         education.year = parseInt(years[years.length - 1]); // Usually graduation year is mentioned later
       }
       
+      // Extract bio/professional summary
+      let bio = '';
+      const bioSectionPatterns = /(?:summary|objective|about|profile|professional summary)[\s:]*\n([\s\S]{1,500}?)(?:\n\n|$)/gi;
+      const bioMatch = resumeText.match(bioSectionPatterns);
+      if (bioMatch && bioMatch[0]) {
+        bio = bioMatch[0]
+          .replace(/(?:summary|objective|about|profile|professional summary)[\s:]*/gi, '')
+          .trim()
+          .substring(0, 500);
+      }
+      
+      // Extract email
+      let email = '';
+      const emailMatch = resumeText.match(/[\w.-]+@[\w.-]+\.\w+/);
+      if (emailMatch) {
+        email = emailMatch[0];
+      }
+      
+      // Extract phone number
+      let phone = '';
+      const phonePatterns = [
+        /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
+        /\d{10}/,
+        /(?:\+91|91)?[-.\s]?\d{5}[-.\s]?\d{5}/
+      ];
+      for (const pattern of phonePatterns) {
+        const phoneMatch = resumeText.match(pattern);
+        if (phoneMatch) {
+          phone = phoneMatch[0];
+          break;
+        }
+      }
+      
+      // Extract location (City, State format)
+      let location = '';
+      const locationPatterns = [
+        /([A-Z][a-z]+(?:\s[A-Z][a-z]+)?),\s*([A-Z]{2})/,
+        /([A-Z][a-z]+),\s*([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/,
+        /(?:location|address|city)[\s:]+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?(?:,\s*[A-Z]{2})?)/i
+      ];
+      for (const pattern of locationPatterns) {
+        const locMatch = resumeText.match(pattern);
+        if (locMatch) {
+          location = locMatch[1] ? (locMatch[2] ? `${locMatch[1]}, ${locMatch[2]}` : locMatch[1]) : locMatch[0];
+          break;
+        }
+      }
+      
+      // Extract LinkedIn URL
+      let linkedinUrl = '';
+      const linkedinMatch = resumeText.match(/linkedin\.com\/in\/([\w-]+)/i);
+      if (linkedinMatch) {
+        linkedinUrl = `https://linkedin.com/in/${linkedinMatch[1]}`;
+      }
+      
+      // Extract GitHub username
+      let githubUsername = '';
+      const githubPatterns = [
+        /github\.com\/([\w-]+)/i,
+        /GitHub[\s:]+@?([\w-]+)/i
+      ];
+      for (const pattern of githubPatterns) {
+        const githubMatch = resumeText.match(pattern);
+        if (githubMatch && githubMatch[1]) {
+          githubUsername = githubMatch[1];
+          break;
+        }
+      }
+      
+      // Extract LeetCode username
+      let leetcodeUsername = '';
+      const leetcodePatterns = [
+        /leetcode\.com\/([\w-]+)/i,
+        /LeetCode[\s:]+@?([\w-]+)/i
+      ];
+      for (const pattern of leetcodePatterns) {
+        const leetcodeMatch = resumeText.match(pattern);
+        if (leetcodeMatch && leetcodeMatch[1]) {
+          leetcodeUsername = leetcodeMatch[1];
+          break;
+        }
+      }
+      
+      // Extract portfolio URL (non-LinkedIn/GitHub URLs)
+      let portfolioUrl = '';
+      const urlPattern = /https?:\/\/(?!(?:linkedin|github|leetcode)\.com)([\w.-]+\.[\w]{2,}(?:\/[\w.-]*)?)/i;
+      const urlMatch = resumeText.match(urlPattern);
+      if (urlMatch) {
+        portfolioUrl = urlMatch[0];
+      }
+      
+      // Extract certifications
+      const certifications = [];
+      for (const line of lines) {
+        const lowerLine = line.toLowerCase();
+        if ((lowerLine.includes('certified') || lowerLine.includes('certification') || lowerLine.includes('certificate')) 
+            && line.length > 5 && line.length < 150) {
+          const cleanedCert = line.trim();
+          if (!certifications.includes(cleanedCert)) {
+            certifications.push(cleanedCert);
+          }
+        }
+      }
+      
+      // Log what was extracted
       console.log(`ΓÜá∩╕Å Fallback extraction: ${extractedSkills.length} skills, ${projects.length} projects, education: ${education.degree || 'none'}`);
+      console.log(`ΓÜá∩╕Å Fallback extracted - Email: ${email || 'none'}, Phone: ${phone || 'none'}, Location: ${location || 'none'}`);
+      console.log(`ΓÜá∩╕Å Fallback extracted - LinkedIn: ${linkedinUrl || 'none'}, GitHub: ${githubUsername || 'none'}, LeetCode: ${leetcodeUsername || 'none'}`);
+      console.log(`ΓÜá∩╕Å Fallback extracted - Portfolio: ${portfolioUrl || 'none'}, Certifications: ${certifications.length}`);
+      console.log(`ΓÜá∩╕Å Fallback extracted - Bio: ${bio ? bio.substring(0, 50) + '...' : 'none'}`);
       
       return {
         skills: extractedSkills.slice(0, 15),
         projects: projects.slice(0, 5),
         experiences: [], // Hard to extract without AI
         education,
-        totalYearsExperience: 0
+        totalYearsExperience: 0,
+        bio,
+        location,
+        email,
+        phone,
+        linkedinUrl,
+        githubUsername,
+        leetcodeUsername,
+        portfolioUrl,
+        certifications: certifications.slice(0, 10)
       };
     }
   }
@@ -1221,6 +1379,67 @@ IMPORTANT:
       });
     } catch (error) {
       console.error('Error generating content:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Generate quiz questions on any topic for placement preparation
+   */
+  async generateTopicQuiz(topic, difficulty = 'medium', numQuestions = 5) {
+    try {
+      return await this.executeWithFallback(async (client) => {
+        // Use gemini-1.5-flash instead of 2.0-flash (better quota on free tier)
+        const model = client.getGenerativeModel({ model: 'gemini-1.5-flash' });
+
+        const difficultyGuide = {
+          easy: 'Basic concepts, definitions, simple applications. Suitable for beginners.',
+          medium: 'Moderate complexity, requires understanding and analysis. Interview-level questions.',
+          hard: 'Advanced concepts, complex scenarios, requires deep knowledge. Expert-level questions.'
+        };
+
+        const prompt = `Generate ${numQuestions} multiple-choice quiz questions about "${topic}" for placement/interview preparation.
+
+Difficulty: ${difficulty.toUpperCase()} - ${difficultyGuide[difficulty]}
+
+Requirements:
+- Each question should have 4 options (A, B, C, D)
+- Only ONE correct answer per question
+- Include detailed explanations for the correct answer
+- Questions should test understanding, not just memorization
+- Cover different aspects of the topic
+- Make questions relevant for technical interviews
+- Include practical scenarios where applicable
+
+Format as JSON:
+{
+  "questions": [
+    {
+      "question": "Question text?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctAnswer": "Option B",
+      "explanation": "Detailed explanation of why this is correct and why others are wrong. Include key concepts."
+    }
+  ]
+}
+
+Ensure JSON is valid and properly formatted.`;
+
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim();
+        
+        // Parse JSON response
+        const cleanedText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleanedText);
+
+        if (!parsed.questions || parsed.questions.length === 0) {
+          throw new Error('No questions generated');
+        }
+
+        return parsed.questions;
+      });
+    } catch (error) {
+      console.error('Topic quiz generation error:', error);
       throw error;
     }
   }

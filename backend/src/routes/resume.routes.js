@@ -288,6 +288,21 @@ router.post('/analyze', authenticate, async (req, res) => {
       experiences: experiencesForUser,
       education: analysis.education || { degree: '', university: '', year: 0, major: '' },
       yearsOfExperience: analysis.totalYearsExperience || 0,
+      // NEW: Contact and profile information
+      bio: analysis.bio || '',
+      location: analysis.location || '',
+      linkedinUrl: analysis.linkedinUrl || '',
+      portfolioUrl: analysis.portfolioUrl || '',
+      githubUsername: analysis.githubUsername || '',
+      leetcodeUsername: analysis.leetcodeUsername || '',
+      certifications: (analysis.certifications || []).map(cert => ({
+        name: cert.name || '',
+        issuer: cert.issuer || '',
+        issueDate: cert.issueDate || '',
+        expiryDate: cert.expiryDate || '',
+        credentialId: cert.credentialId || '',
+        credentialUrl: cert.credentialUrl || ''
+      })),
       'onboarding.experienceLevel': analysis.totalYearsExperience >= 3 ? 'advanced' : 
                                      analysis.totalYearsExperience >= 1 ? 'intermediate' : 'beginner'
     });
@@ -329,7 +344,18 @@ router.post('/analyze', authenticate, async (req, res) => {
         projects: projectsForUser,
         experiences: experiencesForUser,
         education: analysis.education,
+        certifications: analysis.certifications || [],
         totalYearsExperience: analysis.totalYearsExperience,
+        // Contact and profile information
+        bio: analysis.bio || '',
+        location: analysis.location || '',
+        linkedinUrl: analysis.linkedinUrl || '',
+        portfolioUrl: analysis.portfolioUrl || '',
+        githubUsername: analysis.githubUsername || '',
+        leetcodeUsername: analysis.leetcodeUsername || '',
+        email: analysis.email || '',
+        phone: analysis.phone || '',
+        // Readiness metrics
         readinessScore,
         riskLevel
       }

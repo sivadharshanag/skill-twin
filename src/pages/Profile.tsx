@@ -833,12 +833,38 @@ const Profile = () => {
                   
                   // Years of Experience
                   yearsOfExperience: analysis.totalYearsExperience || prev.yearsOfExperience,
+
+                  // NEW: Contact and Profile Information
+                  bio: analysis.bio || prev.bio,
+                  location: analysis.location || prev.location,
+                  linkedinUrl: analysis.linkedinUrl || prev.linkedinUrl,
+                  portfolioUrl: analysis.portfolioUrl || prev.portfolioUrl,
+                  githubUsername: analysis.githubUsername || prev.githubUsername,
+                  leetcodeUsername: analysis.leetcodeUsername || prev.leetcodeUsername,
+                  
+                  // Certifications
+                  certifications: analysis.certifications && analysis.certifications.length > 0
+                    ? analysis.certifications
+                    : prev.certifications,
                 }));
+                
+                // Count what was extracted for toast notification
+                const extractedCount = [];
+                if (analysis.skillNames?.length > 0) extractedCount.push(`${analysis.skillNames.length} skills`);
+                if (analysis.projects?.length > 0) extractedCount.push(`${analysis.projects.length} projects`);
+                if (analysis.experiences?.length > 0) extractedCount.push(`${analysis.experiences.length} experiences`);
+                if (analysis.education?.degree) extractedCount.push('education');
+                if (analysis.certifications?.length > 0) extractedCount.push(`${analysis.certifications.length} certifications`);
+                if (analysis.bio) extractedCount.push('bio');
+                if (analysis.location) extractedCount.push('location');
+                if (analysis.linkedinUrl) extractedCount.push('LinkedIn');
+                if (analysis.githubUsername) extractedCount.push('GitHub');
+                if (analysis.portfolioUrl) extractedCount.push('portfolio');
                 
                 toast({
                   title: "✅ Resume Analyzed Successfully!",
-                  description: `Auto-filled: ${analysis.skillNames?.length || 0} skills, ${analysis.projects?.length || 0} projects, ${analysis.experiences?.length || 0} experiences, education details`,
-                  duration: 5000,
+                  description: `Auto-filled: ${extractedCount.join(', ')}`,
+                  duration: 6000,
                 });
                 
                 // Refresh to get updated user data from backend
@@ -854,7 +880,7 @@ const Profile = () => {
                   <span>AI Extracted Data Summary</span>
                 </div>
                 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-primary">
                       {lastResumeAnalysis.skillNames?.length || 0}
@@ -875,6 +901,13 @@ const Profile = () => {
                     </div>
                     <div className="text-xs text-muted-foreground">Experiences</div>
                   </div>
+
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary">
+                      {lastResumeAnalysis.certifications?.length || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Certifications</div>
+                  </div>
                   
                   <div className="text-center">
                     <div className="text-2xl font-bold text-primary">
@@ -883,6 +916,46 @@ const Profile = () => {
                     <div className="text-xs text-muted-foreground">Readiness</div>
                   </div>
                 </div>
+
+                {/* Profile Fields Extracted */}
+                {(lastResumeAnalysis.bio || lastResumeAnalysis.location || lastResumeAnalysis.linkedinUrl || 
+                  lastResumeAnalysis.githubUsername || lastResumeAnalysis.portfolioUrl) && (
+                  <div className="pt-2 border-t border-border">
+                    <div className="text-sm font-medium mb-1">Profile Fields Extracted:</div>
+                    <div className="flex flex-wrap gap-2">
+                      {lastResumeAnalysis.bio && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ Bio
+                        </span>
+                      )}
+                      {lastResumeAnalysis.location && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ Location
+                        </span>
+                      )}
+                      {lastResumeAnalysis.linkedinUrl && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ LinkedIn
+                        </span>
+                      )}
+                      {lastResumeAnalysis.githubUsername && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ GitHub
+                        </span>
+                      )}
+                      {lastResumeAnalysis.leetcodeUsername && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ LeetCode
+                        </span>
+                      )}
+                      {lastResumeAnalysis.portfolioUrl && (
+                        <span className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs">
+                          ✓ Portfolio
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 
                 {lastResumeAnalysis.education && (lastResumeAnalysis.education.degree || lastResumeAnalysis.education.university) && (
                   <div className="pt-2 border-t border-border">

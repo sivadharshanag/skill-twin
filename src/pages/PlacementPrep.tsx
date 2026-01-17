@@ -5,6 +5,7 @@ import { ProgressBar } from '@/components/shared/ProgressBar';
 import DSAPlayground from '@/pages/DSAPlayground';
 import AptitudePlayground from '@/pages/AptitudePlayground';
 import { AptitudeTraining } from '@/components/shared/AptitudeTraining';
+import { TopicQuizGenerator } from '@/components/shared/TopicQuizGenerator';
 import {
   Code2,
   Brain,
@@ -20,12 +21,14 @@ import {
   Play,
   BarChart3,
   Zap,
-  TrendingUp
+  TrendingUp,
+  FileText,
+  Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { placementPrepApi } from '@/lib/api';
 
-type ViewState = 'hub' | 'dsa-playground' | 'aptitude-playground' | 'aptitude' | 'aptitude-test';
+type ViewState = 'hub' | 'dsa-playground' | 'aptitude-playground' | 'aptitude' | 'aptitude-test' | 'topic-quiz';
 
 interface DSACategory {
   id: string;
@@ -105,6 +108,10 @@ export default function PlacementPrep() {
   const handleAptitudePlaygroundClick = () => {
     setView('aptitude-playground');
   };
+
+  const handleTopicQuizClick = () => {
+    setView('topic-quiz');
+  };
   
   const handleAptitudeCategoryClick = (categoryId: string) => {
     setSelectedAptitudeCategory(categoryId);
@@ -120,6 +127,8 @@ export default function PlacementPrep() {
     if (view === 'dsa-playground') {
       setView('hub');
     } else if (view === 'aptitude-playground') {
+      setView('hub');
+    } else if (view === 'topic-quiz') {
       setView('hub');
     } else if (view === 'aptitude-test') {
       setView('aptitude');
@@ -156,6 +165,11 @@ export default function PlacementPrep() {
   // Aptitude Playground View (NEW - Visual Learning)
   if (view === 'aptitude-playground') {
     return <AptitudePlayground onBack={handleBack} />;
+  }
+
+  // Topic Quiz Generator View (NEW - AI Quiz Generation)
+  if (view === 'topic-quiz') {
+    return <TopicQuizGenerator onBack={handleBack} />;
   }
   
   // Aptitude Test View
@@ -439,6 +453,119 @@ export default function PlacementPrep() {
               <Zap className="w-4 h-4 text-caution" />
               <span>Learn visually, then test with timer - Complete aptitude mastery</span>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Topic-Based Quiz Section */}
+      <div className="card-surface p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500/20 to-purple-500/5 flex items-center justify-center">
+            <Sparkles className="w-7 h-7 text-purple-500" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Topic Revision Quiz</h2>
+            <p className="text-sm text-muted-foreground">AI-generated quizzes on any CS topic for placement prep</p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleTopicQuizClick}
+          className="w-full card-surface border-2 border-dashed border-purple-500/40 bg-gradient-to-r from-purple-500/5 to-purple-500/10 p-5 rounded-xl hover:border-purple-500 transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center">
+                <Brain className="w-6 h-6 text-purple-500" />
+              </div>
+              <div className="text-left">
+                <h3 className="text-lg font-semibold text-foreground group-hover:text-purple-500 transition-colors flex items-center gap-2">
+                  Generate Custom Quiz
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-500 font-medium">AI</span>
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  OS, DBMS, Networks, OOP, System Design & more • Instant quiz generation
+                </p>
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-md bg-purple-500 hover:bg-purple-600 text-white font-medium flex items-center gap-2 shrink-0">
+              Start
+              <Zap className="w-4 h-4" />
+            </div>
+          </div>
+        </button>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">Operating Systems</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">DBMS</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">Computer Networks</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">OOP Concepts</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Community Notes Section */}
+      <div className="card-surface p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 flex items-center justify-center">
+            <FileText className="w-7 h-7 text-emerald-500" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Community Notes</h2>
+            <p className="text-sm text-muted-foreground">Share and access study materials uploaded by students</p>
+          </div>
+        </div>
+
+        <button
+          onClick={() => navigate('/community-notes')}
+          className="w-full card-surface border-2 border-dashed border-emerald-500/40 bg-gradient-to-r from-emerald-500/5 to-emerald-500/10 p-5 rounded-xl hover:border-emerald-500 transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                <Users className="w-6 h-6 text-emerald-500" />
+              </div>
+              <div className="text-left">
+                <h3 className="text-lg font-semibold text-foreground group-hover:text-emerald-500 transition-colors flex items-center gap-2">
+                  Browse Notes Library
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 font-medium">Community</span>
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  PDF, DOCX & more • Filter by category • Download & Upload
+                </p>
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white font-medium flex items-center gap-2 shrink-0">
+              Explore
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </div>
+        </button>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">📄 PDF Notes</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">📝 DOCX Files</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">🖼️ Images</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">📚 All Topics</span>
+          </div>
+        </div>
+      </div>
+
+      {/*   </div>
           </div>
         </div>
       </div>

@@ -39,6 +39,7 @@ const Courses = lazy(() => import("./pages/Courses"));
 const CourseDetail = lazy(() => import("./pages/CourseDetail"));
 const Quiz = lazy(() => import("./pages/Quiz"));
 const PlacementPrep = lazy(() => import("./pages/PlacementPrep"));
+const CommunityNotes = lazy(() => import("./pages/CommunityNotes"));
 
 // Cognitive Lab Pages (lazy loaded)
 const CognitiveLab = lazy(() => import("./pages/CognitiveLab"));
@@ -189,6 +190,7 @@ const AppRoutes = () => (
       <Route path="/courses/:slug" element={<StudentRoute><Suspense fallback={<PageLoader />}><CourseDetail /></Suspense></StudentRoute>} />
       <Route path="/quiz/:quizId" element={<StudentRoute><Suspense fallback={<PageLoader />}><Quiz /></Suspense></StudentRoute>} />
       <Route path="/placement-prep" element={<StudentRoute><Suspense fallback={<PageLoader />}><PlacementPrep /></Suspense></StudentRoute>} />
+      <Route path="/community-notes" element={<StudentRoute><Suspense fallback={<PageLoader />}><CommunityNotes /></Suspense></StudentRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Suspense fallback={<PageLoader />}><Profile /></Suspense></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Suspense fallback={<PageLoader />}><Settings /></Suspense></ProtectedRoute>} />
       

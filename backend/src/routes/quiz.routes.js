@@ -358,4 +358,71 @@ router.get('/attempts/:attemptId', auth, async (req, res) => {
   }
 });
 
+/**
+ * @route   POST /api/quizzes/generate-topic
+ * @desc    Generate quiz on any custom topic using AI for placement prep
+ * @access  Private
+ */
+router.post('/generate-topic', auth, async (req, res) => {
+  try {
+    const { topic, difficulty = 'medium', numQuestions = 5 } = req.body;
+
+    if (!topic || topic.trim().length < 3) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid topic (minimum 3 characters)'
+      });
+    }
+
+    if (numQuestions < 3 || numQuestions > 20) {
+      return res.status(400).json({
+        success: false,
+        message: 'Number of questions must be between 3 and 20'
+      });
+    }
+
+    // Import gemini service
+    const geminiService = (await import('../services/gemini.service.js')).default;
+
+    // Generate quiz using Gemini
+    const questions = await geminiService.generateTopicQuiz(
+      topic,
+      difficulty,
+      numQuestions
+    );
+
+    // Create temporary quiz object (don't save to DB - it's ephemeral)
+    const tempQuiz = {
+      _id: `temp-${Date.now()}`,
+      title: `${topic} - ${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}`,
+      description: `AI-generated quiz on ${topic} for placement preparation`,
+      questions: questions.map((q, idx) => ({
+        _id: `q-${idx}-${Date.now()}`,
+        question: q.question,
+        type: 'multiple-choice',
+        options: q.options.map(opt => ({ text: opt, isCorrect: false })),
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+        difficulty,
+        points: difficulty === 'easy' ? 5 : difficulty === 'hard' ? 15 : 10,
+        timeLimit: difficulty === 'easy' ? 60 : difficulty === 'hard' ? 180 : 120
+      })),
+      passingScore: 60,
+      isCustom: true,
+      customTopic: topic
+    };
+
+    res.json({
+      success: true,
+      data: tempQuiz
+    });
+  } catch (error) {
+    console.error('Error generating topic quiz:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to generate quiz'
+    });
+  }
+});
+
 export default router;
