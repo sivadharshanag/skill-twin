@@ -31,7 +31,9 @@ const activitySchema = new mongoose.Schema({
   }
 });
 
-// Index for recent activities
-activitySchema.index({ userId: 1, createdAt: -1 });
+// Indexes for faster queries (Phase 2.1 Performance)
+activitySchema.index({ userId: 1, createdAt: -1 }); // Recent activities
+activitySchema.index({ userId: 1, type: 1, createdAt: -1 }); // Filter by type
+activitySchema.index({ 'details.skillName': 1, createdAt: -1 }); // Skill-specific activities
 
 export default mongoose.model('Activity', activitySchema);

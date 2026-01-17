@@ -5,6 +5,7 @@ import { Play, Pause, SkipForward, SkipBack, AlertTriangle, Zap, Eye, Code2, Tre
 import { Button } from '../components/ui/button';
 import { codeMirrorApi, type ExecutionTrace, type ExecutionStep } from '../lib/codeMirrorApi';
 import Editor from '@monaco-editor/react';
+import '../lib/monacoSetup'; // Configure Monaco
 
 export default function CodeMirror() {
   const navigate = useNavigate();

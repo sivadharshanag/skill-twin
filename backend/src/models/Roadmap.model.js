@@ -101,4 +101,9 @@ roadmapSchema.pre('save', function(next) {
   next();
 });
 
+// Indexes for performance (Phase 2.1)
+roadmapSchema.index({ userId: 1 }, { unique: true });
+roadmapSchema.index({ userId: 1, updatedAt: -1 }); // Recent roadmaps
+roadmapSchema.index({ 'weeks.tasks.completed': 1 }); // Task completion
+
 export default mongoose.model('Roadmap', roadmapSchema);

@@ -300,6 +300,12 @@ userAIContextSchema.statics.getOrCreate = async function(userId) {
   return context;
 };
 
+// Indexes for performance (Phase 2.1)
+userAIContextSchema.index({ userId: 1 }, { unique: true });
+userAIContextSchema.index({ 'readiness.score': -1 }); // Top performers
+userAIContextSchema.index({ 'practice.currentStreak': -1 }); // Leaderboard
+userAIContextSchema.index({ lastUpdated: -1 }); // Find stale data
+
 const UserAIContext = mongoose.model('UserAIContext', userAIContextSchema);
 
 export default UserAIContext;

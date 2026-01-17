@@ -3,8 +3,24 @@ import Skill from '../models/Skill.model.js';
 import User from '../models/User.model.js';
 import Activity from '../models/Activity.model.js';
 import { validate, createSkillSchema, practiceSkillSchema } from '../middleware/validation.js';
+import skillDecayService from '../services/skillDecay.service.js';
 
 const router = express.Router();
+
+// Phase 2.2: Get decaying skills for a user
+router.get('/:userId/decaying', async (req, res) => {
+  try {
+    const decayingSkills = await skillDecayService.getDecayingSkills(req.params.userId);
+    const summary = await skillDecayService.getDecaySummary(req.params.userId);
+    
+    res.json({
+      skills: decayingSkills,
+      summary
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // Get all skills for a user
 router.get('/:userId', async (req, res) => {

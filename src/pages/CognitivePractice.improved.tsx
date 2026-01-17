@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { useToast } from '../hooks/use-toast';
 import { cognitiveApi, type Problem, type ThoughtCapture, type SessionResult } from '../lib/cognitiveApi';
 import Editor from '@monaco-editor/react';
+import '../lib/monacoSetup'; // Configure Monaco
 
 // ===== CONSTANTS (no more hardcoding) =====
 const CONSTANTS = {

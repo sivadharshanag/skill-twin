@@ -308,4 +308,10 @@ userSchema.pre('save', function(next) {
   next();
 });
 
+// Indexes for performance (Phase 2.1)
+userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ role: 1 }); // Filter by role
+userSchema.index({ readinessScore: -1 }); // Leaderboard
+userSchema.index({ 'streak.current': -1 }); // Active users
+
 export default mongoose.model('User', userSchema);

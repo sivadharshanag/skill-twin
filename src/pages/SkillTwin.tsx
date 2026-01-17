@@ -71,6 +71,18 @@ const isDecayRisk = (lastPracticed?: string): boolean => {
   return days !== null && days > 5;
 };
 
+// Get decay info for a skill
+const getDecayInfo = (skillId: string, decayingSkills: any[]) => {
+  return decayingSkills.find(s => s._id === skillId)?.decay;
+};
+
+// Get decay severity color
+const getDecayColor = (severity: string) => {
+  if (severity === 'high') return 'text-red-500';
+  if (severity === 'medium') return 'text-yellow-500';
+  return 'text-muted-foreground';
+};
+
 const getProgressVariant = (value: number): "ready" | "caution" | "warning" => {
   if (value >= 70) return "ready";
   if (value >= 50) return "caution";
@@ -99,8 +111,33 @@ const SkillTwin = () => {
   const [practiceStreak, setPracticeStreak] = useState(0);
   const [showCognitiveTwin, setShowCognitiveTwin] = useState(true); // Toggle for cognitive features
   const [showAllActiveSkills, setShowAllActiveSkills] = useState(false); // Toggle to show all active skills
+  const [decayingSkills, setDecayingSkills] = useState<any[]>([]);
+  const [decaySummary, setDecaySummary] = useState<any>(null);
   
   const { speak } = useSpeech();
+
+  // Fetch decaying skills (Phase 2.2) - refreshes when skills change
+  useEffect(() => {
+    const fetchDecayingSkills = async () => {
+      const userId = localStorage.getItem('userId');
+      if (!userId) return;
+      
+      try {
+        const response = await fetch(`http://localhost:5000/api/skills/${userId}/decaying`);
+        if (response.ok) {
+          const data = await response.json();
+          setDecayingSkills(data.skills || []);
+          setDecaySummary(data.summary || null);
+        }
+      } catch (error) {
+        console.error('Error fetching decaying skills:', error);
+      }
+    };
+    
+    if (skills.length > 0) {
+      fetchDecayingSkills();
+    }
+  }, [skills]); // Dynamically updates when skills array changes
 
   // Calculate practice streak dynamically when skills change
   useEffect(() => {
@@ -148,36 +185,36 @@ const SkillTwin = () => {
       {
         title: 'Thinking Clarity',
         score: avgMastery,
-        insight: avgMastery >= 70 ? 'Your thought organization is strong.' : 'Focus on problem decomposition.',
-        trend: avgMastery >= 70 ? 'improving' as const : 'stable' as const,
+        insight: avgMastery >= 70 ? 'Your thought organization is strong.' : avgMastery > 0 ? 'Focus on problem decomposition.' : 'Start practicing to build clarity.',
+        trend: avgMastery >= 70 ? 'improving' as const : avgMastery >= 40 ? 'stable' as const : 'declining' as const,
         icon: 'brain' as const,
       },
       {
         title: 'Problem Solving',
         score: Math.round((avgMastery + avgConfidence) / 2),
-        insight: 'Strong pattern matching. Keep practicing edge cases.',
-        trend: 'stable' as const,
+        insight: Math.round((avgMastery + avgConfidence) / 2) >= 70 ? 'Strong pattern matching. Keep practicing edge cases.' : Math.round((avgMastery + avgConfidence) / 2) > 0 ? 'Practice more to improve.' : 'Begin with fundamentals.',
+        trend: Math.round((avgMastery + avgConfidence) / 2) >= 70 ? 'improving' as const : Math.round((avgMastery + avgConfidence) / 2) >= 40 ? 'stable' as const : 'declining' as const,
         icon: 'target' as const,
       },
       {
         title: 'Pressure Handling',
         score: avgConfidence,
-        insight: avgConfidence >= 70 ? 'Performing well under constraints.' : 'Practice timed challenges.',
-        trend: avgConfidence >= 70 ? 'improving' as const : 'declining' as const,
+        insight: avgConfidence >= 70 ? 'Performing well under constraints.' : avgConfidence > 0 ? 'Practice timed challenges.' : 'Start with untimed practice first.',
+        trend: avgConfidence >= 70 ? 'improving' as const : avgConfidence >= 40 ? 'stable' as const : 'declining' as const,
         icon: 'gauge' as const,
       },
       {
         title: 'Practice Consistency',
         score: Math.round(consistencyScore),
         insight: practiceStreak > 0 ? `${practiceStreak}-day streak! Consistency is your strength.` : 'Build a practice routine.',
-        trend: practiceStreak > 3 ? 'improving' as const : 'stable' as const,
+        trend: practiceStreak >= 3 ? 'improving' as const : practiceStreak > 0 ? 'stable' as const : 'declining' as const,
         icon: 'calendar' as const,
       },
       {
         title: 'Learning Velocity',
         score: Math.round((avgMastery * 0.6 + consistencyScore * 0.4)),
-        insight: 'Absorbing concepts steadily. Keep the momentum.',
-        trend: 'improving' as const,
+        insight: Math.round((avgMastery * 0.6 + consistencyScore * 0.4)) >= 60 ? 'Absorbing concepts steadily. Keep the momentum.' : Math.round((avgMastery * 0.6 + consistencyScore * 0.4)) > 0 ? 'Practice more frequently to accelerate.' : 'Start your learning journey today.',
+        trend: Math.round((avgMastery * 0.6 + consistencyScore * 0.4)) >= 60 ? 'improving' as const : Math.round((avgMastery * 0.6 + consistencyScore * 0.4)) >= 30 ? 'stable' as const : 'declining' as const,
         icon: 'zap' as const,
       },
     ];
@@ -572,6 +609,90 @@ const SkillTwin = () => {
           />
         )}
 
+        {/* Skills at Risk Section (Phase 2.2) */}
+        {decayingSkills.length > 0 && (
+          <div className="card-surface p-6 border-2 border-warning/30 bg-warning/5 animate-fade-in">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-lg bg-warning/20">
+                <Flame className="w-5 h-5 text-warning" />
+              </div>
+              <div className="flex-1">
+                <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                  Skills at Risk
+                  <span className="text-sm font-normal px-2 py-0.5 rounded-full bg-warning/20 text-warning">
+                    {decayingSkills.length} skill{decayingSkills.length !== 1 ? 's' : ''}
+                  </span>
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  These skills haven't been practiced recently and may be losing strength
+                </p>
+              </div>
+            </div>
+
+            {decaySummary && (
+              <div className="grid grid-cols-2 gap-4 mb-4 p-3 rounded-lg bg-background/50 border border-border">
+                <div>
+                  <p className="text-xs text-muted-foreground">High Risk</p>
+                  <p className="text-2xl font-bold text-red-500">{decaySummary.highRisk}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Medium Risk</p>
+                  <p className="text-2xl font-bold text-yellow-500">{decaySummary.mediumRisk}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {decayingSkills.slice(0, 5).map((skill) => (
+                <div
+                  key={skill._id}
+                  onClick={() => openSkillDetails(skill)}
+                  className="p-4 rounded-lg bg-background border border-border hover:border-warning/50 transition-all cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-3">
+                      <Flame className={cn(
+                        "w-4 h-4 animate-pulse",
+                        skill.decay.severity === 'high' ? 'text-red-500' : 'text-yellow-500'
+                      )} />
+                      <h3 className="font-semibold text-foreground">{skill.name}</h3>
+                      <span className={cn(
+                        "text-xs px-2 py-0.5 rounded-full",
+                        skill.decay.severity === 'high' ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-500"
+                      )}>
+                        {skill.decay.daysSincePractice} days
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <p className="text-sm font-medium text-muted-foreground">Decay</p>
+                        <p className="text-lg font-bold text-warning">-{skill.decay.decayPercentage}%</p>
+                      </div>
+                      <Button size="sm" variant="outline" className="border-primary text-primary hover:bg-primary/10">
+                        Practice Now
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Clock className="w-3 h-3" />
+                    <span>Last practiced: {skill.decay.daysSincePractice} days ago</span>
+                    <span className="mx-2">•</span>
+                    <span>Mastery: {Math.round(skill.mastery)}%</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {decayingSkills.length > 5 && (
+              <div className="mt-4 text-center">
+                <p className="text-sm text-muted-foreground">
+                  +{decayingSkills.length - 5} more skills at risk
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Filtering and Sorting Controls */}
         <div className="card-surface p-4">
           <div className="flex flex-col sm:flex-row gap-3">
@@ -651,6 +772,20 @@ const SkillTwin = () => {
                       +Improved!
                     </span>
                   )}
+                  {(() => {
+                    const decay = getDecayInfo(skill._id || skill.id, decayingSkills);
+                    if (decay?.isDecaying) {
+                      return (
+                        <span className={cn(
+                          "flex items-center gap-1 text-xs px-2 py-0.5 rounded-full animate-pulse",
+                          decay.severity === 'high' ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-500"
+                        )}>
+                          <Flame className="w-3 h-3" />
+                          {decay.daysSincePractice}d
+                        </span>
+                      );
+                    }
+                  })()}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={cn(

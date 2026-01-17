@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
+import '../lib/monacoSetup'; // Configure Monaco
 import { Button } from '../components/ui/button';
 import {
   Play,

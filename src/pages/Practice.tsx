@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { ProgressBar } from '../components/shared/ProgressBar';
 import { SkillQuiz } from '../components/shared/SkillQuiz';
 import Editor from '@monaco-editor/react';
+import '../lib/monacoSetup'; // Configure Monaco
 import {
   Play,
   Clock,

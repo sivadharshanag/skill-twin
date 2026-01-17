@@ -34,7 +34,7 @@ export const SkillRadarChart = ({ skills, maxSkills = 6 }: SkillRadarChartProps)
 
   return (
     <div className="relative w-full aspect-square">
-      <svg viewBox="0 0 300 300" className="w-full h-full">
+      <svg viewBox="-20 -20 340 340" className="w-full h-full">
         {/* Grid circles */}
         {gridLevels.map((level, i) => (
           <circle
@@ -97,9 +97,14 @@ export const SkillRadarChart = ({ skills, maxSkills = 6 }: SkillRadarChartProps)
         {/* Skill labels */}
         {points.map((point, i) => {
           const angle = i * (Math.PI * 2) / topSkills.length - Math.PI / 2;
-          const labelDistance = radius + 25;
+          const labelDistance = radius + 30;
           const labelX = center + labelDistance * Math.cos(angle);
           const labelY = center + labelDistance * Math.sin(angle);
+          
+          // Truncate long skill names
+          const displayName = point.skill.name.length > 12 
+            ? point.skill.name.substring(0, 12) + '...'
+            : point.skill.name;
           
           return (
             <text
@@ -108,9 +113,11 @@ export const SkillRadarChart = ({ skills, maxSkills = 6 }: SkillRadarChartProps)
               y={labelY}
               textAnchor="middle"
               dominantBaseline="middle"
-              className="text-xs font-medium fill-foreground"
+              className="text-[11px] font-medium fill-foreground"
+              style={{ maxWidth: '60px' }}
             >
-              {point.skill.name}
+              <title>{point.skill.name}</title>
+              {displayName}
             </text>
           );
         })}

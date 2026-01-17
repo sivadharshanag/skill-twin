@@ -59,7 +59,9 @@ const simulationSchema = new mongoose.Schema({
   }
 });
 
-// Index for user's simulation history
-simulationSchema.index({ userId: 1, createdAt: -1 });
+// Indexes for performance (Phase 2.1)
+simulationSchema.index({ userId: 1, createdAt: -1 }); // Recent simulations
+simulationSchema.index({ userId: 1, type: 1 }); // Filter by type
+simulationSchema.index({ successProbability: -1 }); // Leaderboard
 
 export default mongoose.model('Simulation', simulationSchema);

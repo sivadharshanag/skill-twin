@@ -149,8 +149,8 @@ router.post('/submit', async (req, res) => {
   try {
     const { sessionId, code } = req.body;
     
-    if (!sessionId || !code) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!sessionId) {
+      return res.status(400).json({ error: 'Missing sessionId' });
     }
     
     const session = await PressureSession.findOne({
@@ -163,7 +163,7 @@ router.post('/submit', async (req, res) => {
     }
     
     // Update session
-    session.submittedCode = code;
+    session.submittedCode = code || '';
     session.endTime = new Date();
     session.timeSpent = Math.round((session.endTime - session.startTime) / 1000);
     session.completionStatus = 'completed';
@@ -188,33 +188,54 @@ router.post('/submit', async (req, res) => {
     
     await session.save();
     
-    // Run AI analysis asynchronously
-    analyzeStressPatterns(session)
-      .then(insights => {
-        session.insights = insights;
-        
-        // Extract recommendations from insights
-        if (insights.recommendations && insights.recommendations.length > 0) {
-          session.analysis.recommendations = insights.recommendations;
-        }
-        
-        return session.save();
-      })
-      .catch(error => {
-        console.error('Error in AI analysis:', error);
-      });
-    
-    res.json({
-      success: true,
-      analysis: {
-        pressureScore,
-        stressLevel,
-        serformanceDegradation,
-        ptressTimeline,
-        performanceMetrics,
-        panicMoments
+    // Run AI analysis and wait for it to complete
+    try {
+      const insights = await analyzeStressPatterns(session);
+      session.insights = insights;
+      
+      // Extract recommendations from insights
+      if (insights.recommendations && insights.recommendations.length > 0) {
+        session.analysis.recommendations = insights.recommendations;
       }
-    });
+      
+      await session.save();
+      
+      // Return response with AI insights included
+      res.json({
+        success: true,
+        analysis: {
+          pressureScore,
+          stressLevel,
+          performanceDegradation,
+          stressTimeline,
+          performanceMetrics,
+          panicMoments
+        },
+        insights
+      });
+    } catch (aiError) {
+      console.error('Error in AI analysis:', aiError);
+      
+      // Return without insights if AI fails
+      res.json({
+        success: true,
+        analysis: {
+          pressureScore,
+          stressLevel,
+          performanceDegradation,
+          stressTimeline,
+          performanceMetrics,
+          panicMoments
+        },
+        insights: {
+          aiAnalysis: 'AI analysis temporarily unavailable. Please try again later.',
+          strengthsUnderPressure: [],
+          weaknessesUnderPressure: [],
+          recommendations: ['Complete the coding challenge with actual keystrokes to get personalized AI feedback'],
+          comparisonToNoPressure: ''
+        }
+      });
+    }
   } catch (error) {
     console.error('Error submitting solution:', error);
     res.status(500).json({ error: 'Failed to submit solution' });
