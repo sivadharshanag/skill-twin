@@ -4,6 +4,12 @@ import { Brain, Sparkles, Target, TrendingUp, Activity, Award, ArrowRight, Code2
 import { Button } from '../components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { cognitiveApi, type CognitiveStats } from '../lib/cognitiveApi';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../components/ui/tooltip';
 
 export default function CognitiveLab() {
   const navigate = useNavigate();
@@ -50,62 +56,38 @@ export default function CognitiveLab() {
               <Brain className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-foreground">Cognitive Lab</h1>
-              <p className="text-muted-foreground">Measure the gap between thinking and coding</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Innovation Banner */}
-        <div className="card-surface p-6 border-2 border-primary/20 bg-gradient-to-r from-primary/5 to-transparent">
-          <div className="flex items-start gap-4">
-            <Sparkles className="w-8 h-8 text-primary shrink-0 mt-1" />
-            <div className="flex-1">
-              <h2 className="text-xl font-semibold mb-2">Thought-to-Code Alignment Engine</h2>
-              <p className="text-muted-foreground mb-4">
-                Capture your approach BEFORE coding, then see how well your implementation matches your plan. 
-                Our AI analyzes the alignment and reveals discipline gaps that predict interview performance.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                  <span>Planning Analysis</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span>Implementation Quality</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-purple-500"></div>
-                  <span>Drift Detection</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 rounded-full bg-amber-500"></div>
-                  <span>SkillTwin Updates</span>
-                </div>
-              </div>
+              <h1 className="text-3xl font-bold text-foreground">Practice Lab</h1>
+              <p className="text-muted-foreground">Plan your approach, then code - see if you follow through</p>
             </div>
           </div>
         </div>
 
         {/* Cognitive Metrics Dashboard */}
         {!loading && stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Planning Maturity */}
-            <div className="card-surface p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
-                  <Lightbulb className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Planning Skills */}
+            <TooltipProvider>
+            <div className="card-surface p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                  <Lightbulb className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 </div>
-                <span className={`text-2xl font-bold ${getScoreColor(stats.cognitiveMetrics.planningMaturity)}`}>
+                <span className={`text-xl font-bold ${getScoreColor(stats.cognitiveMetrics.planningMaturity)}`}>
                   {Math.round(stats.cognitiveMetrics.planningMaturity)}
                 </span>
               </div>
-              <h3 className="font-semibold mb-1">Planning Maturity</h3>
-              <p className="text-sm text-muted-foreground">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <h3 className="font-semibold text-sm mb-1 cursor-help">Planning Skills</h3>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="max-w-xs">How well you think through problems before coding. Higher scores mean better planning.</p>
+                </TooltipContent>
+              </Tooltip>
+              <p className="text-xs text-muted-foreground">
                 {getScoreLabel(stats.cognitiveMetrics.planningMaturity)}
               </p>
-              <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
+              <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-blue-500 transition-all"
                   style={{ width: `${stats.cognitiveMetrics.planningMaturity}%` }}
@@ -113,21 +95,27 @@ export default function CognitiveLab() {
               </div>
             </div>
 
-            {/* Execution Discipline */}
-            <div className="card-surface p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-950 flex items-center justify-center">
-                  <Target className="w-5 h-5 text-green-600 dark:text-green-400" />
+            <div className="card-surface p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div className="w-8 h-8 rounded-lg bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                  <Target className="w-4 h-4 text-green-600 dark:text-green-400" />
                 </div>
-                <span className={`text-2xl font-bold ${getScoreColor(stats.cognitiveMetrics.executionDiscipline)}`}>
+                <span className={`text-xl font-bold ${getScoreColor(stats.cognitiveMetrics.executionDiscipline)}`}>
                   {Math.round(stats.cognitiveMetrics.executionDiscipline)}
                 </span>
               </div>
-              <h3 className="font-semibold mb-1">Execution Discipline</h3>
-              <p className="text-sm text-muted-foreground">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <h3 className="font-semibold text-sm mb-1 cursor-help">Code Quality</h3>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="max-w-xs">How well you execute your plan. Tracks if you stick to your approach or get distracted.</p>
+                </TooltipContent>
+              </Tooltip>
+              <p className="text-xs text-muted-foreground">
                 {getScoreLabel(stats.cognitiveMetrics.executionDiscipline)}
               </p>
-              <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
+              <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-green-500 transition-all"
                   style={{ width: `${stats.cognitiveMetrics.executionDiscipline}%` }}
@@ -135,21 +123,27 @@ export default function CognitiveLab() {
               </div>
             </div>
 
-            {/* Problem-Solving Stability */}
-            <div className="card-surface p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-950 flex items-center justify-center">
-                  <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            <div className="card-surface p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-950 flex items-center justify-center">
+                  <Activity className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 </div>
-                <span className={`text-2xl font-bold ${getScoreColor(stats.cognitiveMetrics.problemSolvingStability)}`}>
+                <span className={`text-xl font-bold ${getScoreColor(stats.cognitiveMetrics.problemSolvingStability)}`}>
                   {Math.round(stats.cognitiveMetrics.problemSolvingStability)}
                 </span>
               </div>
-              <h3 className="font-semibold mb-1">Problem Solving Stability</h3>
-              <p className="text-sm text-muted-foreground">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <h3 className="font-semibold text-sm mb-1 cursor-help">Consistency</h3>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="max-w-xs">How steady your performance is across different problems. Recruiters value consistency.</p>
+                </TooltipContent>
+              </Tooltip>
+              <p className="text-xs text-muted-foreground">
                 {getScoreLabel(stats.cognitiveMetrics.problemSolvingStability)}
               </p>
-              <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
+              <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-purple-500 transition-all"
                   style={{ width: `${stats.cognitiveMetrics.problemSolvingStability}%` }}
@@ -158,26 +152,34 @@ export default function CognitiveLab() {
             </div>
 
             {/* Interview Readiness */}
-            <div className="card-surface p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-950 flex items-center justify-center">
-                  <Award className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            <div className="card-surface p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 flex items-center justify-center">
+                  <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 </div>
-                <span className={`text-2xl font-bold ${getScoreColor(stats.cognitiveMetrics.interviewReadinessFactor)}`}>
+                <span className={`text-xl font-bold ${getScoreColor(stats.cognitiveMetrics.interviewReadinessFactor)}`}>
                   {Math.round(stats.cognitiveMetrics.interviewReadinessFactor)}
                 </span>
               </div>
-              <h3 className="font-semibold mb-1">Interview Readiness</h3>
-              <p className="text-sm text-muted-foreground">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <h3 className="font-semibold text-sm mb-1 cursor-help">Interview Readiness</h3>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="max-w-xs">Overall score combining planning, execution, and consistency. This predicts interview success.</p>
+                </TooltipContent>
+              </Tooltip>
+              <p className="text-xs text-muted-foreground">
                 {getScoreLabel(stats.cognitiveMetrics.interviewReadinessFactor)}
               </p>
-              <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
+              <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-amber-500 transition-all"
                   style={{ width: `${stats.cognitiveMetrics.interviewReadinessFactor}%` }}
                 />
               </div>
             </div>
+            </TooltipProvider>
           </div>
         )}
 
@@ -218,9 +220,10 @@ export default function CognitiveLab() {
         {/* Action Buttons */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Start New Session */}
-          <div className="card-surface p-6 hover:shadow-lg transition-shadow cursor-pointer group" onClick={() => navigate('/cognitive/practice')}>
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+          <div className="relative border-2 border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card rounded-xl p-6 hover:shadow-2xl hover:border-primary/50 transition-all cursor-pointer group overflow-hidden" onClick={() => navigate('/cognitive/practice')}>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+            <div className="relative flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center group-hover:bg-primary/25 transition-colors shadow-lg">
                 <Brain className="w-6 h-6 text-primary" />
               </div>
               <div className="flex-1">
@@ -230,7 +233,7 @@ export default function CognitiveLab() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Capture your thought process before coding, then see how well your implementation matches your plan.
                 </p>
-                <Button className="gap-2">
+                <Button className="gap-2 shadow-md">
                   Start Session
                   <ArrowRight className="w-4 h-4" />
                 </Button>
@@ -239,9 +242,10 @@ export default function CognitiveLab() {
           </div>
 
           {/* Code Mirror */}
-          <div className="card-surface p-6 hover:shadow-lg transition-shadow cursor-pointer group" onClick={() => navigate('/cognitive/mirror')}>
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-950 flex items-center justify-center group-hover:bg-blue-200 dark:group-hover:bg-blue-900 transition-colors">
+          <div className="relative border-2 border-blue-500/30 bg-gradient-to-br from-blue-500/5 via-card to-card rounded-xl p-6 hover:shadow-2xl hover:border-blue-500/50 transition-all cursor-pointer group overflow-hidden" onClick={() => navigate('/cognitive/mirror')}>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+            <div className="relative flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-950 flex items-center justify-center group-hover:bg-blue-200 dark:group-hover:bg-blue-900 transition-colors shadow-lg">
                 <Code2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               </div>
               <div className="flex-1">
@@ -251,7 +255,7 @@ export default function CognitiveLab() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Step-by-step execution visualization to see where your code diverges from your planned approach.
                 </p>
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2 border-blue-300 dark:border-blue-700 shadow-md">
                   Open Mirror
                   <Code2 className="w-4 h-4" />
                 </Button>
@@ -260,9 +264,10 @@ export default function CognitiveLab() {
           </div>
 
           {/* Pressure Emulator */}
-          <div className="card-surface p-6 hover:shadow-lg transition-shadow cursor-pointer group" onClick={() => navigate('/cognitive/pressure')}>
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-red-100 dark:bg-red-950 flex items-center justify-center group-hover:bg-red-200 dark:group-hover:bg-red-900 transition-colors">
+          <div className="relative border-2 border-red-500/30 bg-gradient-to-br from-red-500/5 via-card to-card rounded-xl p-6 hover:shadow-2xl hover:border-red-500/50 transition-all cursor-pointer group overflow-hidden" onClick={() => navigate('/cognitive/pressure')}>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+            <div className="relative flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-red-100 dark:bg-red-950 flex items-center justify-center group-hover:bg-red-200 dark:group-hover:bg-red-900 transition-colors shadow-lg">
                 <Activity className="w-6 h-6 text-red-600 dark:text-red-400" />
               </div>
               <div className="flex-1">
@@ -272,7 +277,7 @@ export default function CognitiveLab() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Timed challenges that simulate interview pressure. Track stress patterns and performance under time constraints.
                 </p>
-                <Button variant="outline" className="gap-2 border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950">
+                <Button variant="outline" className="gap-2 border-red-300 dark:border-red-700 shadow-md hover:bg-red-50 dark:hover:bg-red-950">
                   Start Challenge
                   <Activity className="w-4 h-4" />
                 </Button>
@@ -280,79 +285,6 @@ export default function CognitiveLab() {
             </div>
           </div>
         </div>
-
-        {/* View History - Separate Row */}
-        <div className="card-surface p-6 hover:shadow-lg transition-shadow cursor-pointer group" onClick={() => navigate('/cognitive/history')}>
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950 flex items-center justify-center group-hover:bg-purple-200 dark:group-hover:bg-purple-900 transition-colors">
-              <TrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold mb-2 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                Session History & Analytics
-              </h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Review all past sessions, track your alignment trends, and see how your cognitive metrics have evolved over time.
-              </p>
-              <Button variant="outline" className="gap-2">
-                View History
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Insights Section */}
-        {!loading && stats && stats.improvements.commonStrengths.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Strengths */}
-            <div className="card-surface p-6">
-              <h3 className="font-semibold mb-4 flex items-center gap-2">
-                <Award className="w-5 h-5 text-green-600" />
-                Common Strengths
-              </h3>
-              <ul className="space-y-2">
-                {stats.improvements.commonStrengths.slice(0, 5).map((strength, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-sm">
-                    <div className="w-1.5 h-1.5 rounded-full bg-green-500 mt-2 shrink-0"></div>
-                    <span>{strength}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Areas to Improve */}
-            <div className="card-surface p-6">
-              <h3 className="font-semibold mb-4 flex items-center gap-2">
-                <Target className="w-5 h-5 text-amber-600" />
-                Focus Areas
-              </h3>
-              <ul className="space-y-2">
-                {stats.improvements.commonWeaknesses.slice(0, 5).map((weakness, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-sm">
-                    <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 shrink-0"></div>
-                    <span>{weakness}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!loading && stats && stats.sessionStats.totalSessions === 0 && (
-          <div className="card-surface p-12 text-center">
-            <Brain className="w-16 h-16 text-muted-foreground/50 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold mb-2">Start Your First Alignment Session</h3>
-            <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-              Begin measuring the gap between your thinking and coding. Each session helps SkillTwin understand your cognitive patterns better.
-            </p>
-            <Button onClick={() => navigate('/cognitive/practice')} className="gap-2">
-              <Brain className="w-4 h-4" />
-              Start First Session
-            </Button>
-          </div>
-        )}
       </div>
     </MainLayout>
   );

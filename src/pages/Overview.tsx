@@ -32,11 +32,20 @@ import {
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { InterventionBanner } from '../components/shared/InterventionBanner';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 const Overview = () => {
-  const { skills, readinessScore, riskLevel, activities, refreshAll, getWeakestSkill, getStrongestSkill, latestSimulation } = useSkillTwin();
+  const { skills, readinessScore, riskLevel, activities, refreshAll, getWeakestSkill, getStrongestSkill, latestSimulation, roadmap } = useSkillTwin();
   const { user } = useAuth();
+  
+  // Feature flags to show/hide sections (set to false to hide)
+  const [showSimulationCard] = useState(false);  // Hidden - moved to Placement Prep
+  const [showSkillDistribution] = useState(false);  // Hidden - redundant with main metrics
+  const [showAIInsight] = useState(false);  // Hidden - generic/not actionable
+  const [showRecentActivity] = useState(false);  // Hidden - fake impact numbers
+  const [showRoadmapTeaser] = useState(false);  // Hidden - just a link
+  const [showWeeklyChart] = useState(false);  // Hidden - progress cards are enough
   
   const [dailyPlan, setDailyPlan] = useState<any>(null);
   const [weeklyProgress, setWeeklyProgress] = useState<any>(null);
@@ -119,9 +128,16 @@ const Overview = () => {
       setIntegrationLoading('github-sync');
       await integrationApi.syncGitHub();
       await loadIntegrations();
-    } catch (error) {
+      alert('GitHub data synced successfully!');
+    } catch (error: any) {
       console.error('Error syncing GitHub:', error);
-      alert('Failed to sync GitHub data. Please try again.');
+      const errorMessage = error.response?.data?.error || error.message || 'Failed to sync GitHub data';
+      
+      if (errorMessage.includes('not connected')) {
+        alert('GitHub account is not properly connected. Please disconnect and reconnect your GitHub account.');
+      } else {
+        alert(errorMessage);
+      }
     } finally {
       setIntegrationLoading(null);
     }
@@ -243,80 +259,191 @@ const Overview = () => {
           <RiskBadge level={riskLevel} />
         </div>
 
+        {/* Intervention Banner - Smart guidance from the regulation engine */}
+        <InterventionBanner context="overview" />
+
         {/* Interview Readiness Countdown */}
         {interviewCountdown?.hasTarget && (
           <div className={cn(
-            "metric-card p-6",
+            "metric-card p-4",
             interviewCountdown.status === 'ready' && "glow-ready border-ready/30",
             interviewCountdown.status === 'on-track' && "glow-primary border-primary/30",
             interviewCountdown.status === 'at-risk' && "glow-warning border-warning/30",
             interviewCountdown.status === 'overdue' && "glow-danger border-danger/30"
           )}>
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
                 <div className={cn(
-                  "w-14 h-14 rounded-xl flex items-center justify-center",
+                  "w-10 h-10 rounded-lg flex items-center justify-center",
                   interviewCountdown.status === 'ready' && "bg-ready/15",
                   interviewCountdown.status === 'on-track' && "bg-primary/15",
                   interviewCountdown.status === 'at-risk' && "bg-warning/15",
                   interviewCountdown.status === 'overdue' && "bg-danger/15"
                 )}>
                   <Trophy className={cn(
-                    "w-7 h-7",
+                    "w-5 h-5",
                     interviewCountdown.status === 'ready' && "text-ready",
                     interviewCountdown.status === 'on-track' && "text-primary",
                     interviewCountdown.status === 'at-risk' && "text-warning",
                     interviewCountdown.status === 'overdue' && "text-danger"
                   )} />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl font-semibold text-foreground">Interview Readiness</h3>
-                  <p className="text-muted-foreground">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">Interview Readiness</h3>
+                  <p className="text-xs text-muted-foreground">
                     {interviewCountdown.targetRole} · {interviewCountdown.daysRemaining} days remaining
                   </p>
-                  <p className="text-sm text-foreground/80">{interviewCountdown.message}</p>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-4xl font-bold text-primary">{interviewCountdown.readinessPercentage}%</div>
-                <p className="text-xs text-muted-foreground mt-1">Ready</p>
+                <div className="text-2xl font-bold text-primary">{interviewCountdown.readinessPercentage}%</div>
+                <p className="text-xs text-muted-foreground">Ready</p>
               </div>
             </div>
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-sm mb-2">
+            <div className="mt-3">
+              <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="text-muted-foreground">Progress</span>
                 <span className="text-foreground font-medium">
-                  {interviewCountdown.stats?.strongSkills}/{interviewCountdown.stats?.totalSkills} skills mastered
+                  {interviewCountdown.stats?.strongSkills}/{interviewCountdown.stats?.totalSkills} skills
                 </span>
               </div>
               <ProgressBar 
                 value={interviewCountdown.readinessPercentage} 
-                variant={interviewCountdown.status === 'ready' ? 'ready' : interviewCountdown.status === 'at-risk' ? 'warning' : 'primary'} 
+                variant={interviewCountdown.status === 'ready' ? 'ready' : interviewCountdown.status === 'at-risk' ? 'warning' : 'primary'}
+                size="sm"
               />
             </div>
           </div>
         )}
 
         {/* Main Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <MetricCard
-            title="Readiness Score"
-            value={readinessScore}
-            subtitle="Based on skill mastery"
-            icon={Target}
-          />
-          <MetricCard
-            title="Skills Tracked"
-            value={skillsTracked}
-            subtitle="Actively monitoring"
-            icon={Brain}
-          />
-          <MetricCard
-            title="Learning Hours"
-            value={totalLearningHours}
-            subtitle="This month"
-            icon={Sparkles}
-          />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="card-surface p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-primary/15 flex items-center justify-center">
+              <Target className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-foreground">{readinessScore}</p>
+              <p className="text-xs text-muted-foreground">Readiness Score</p>
+            </div>
+          </div>
+          <div className="card-surface p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-ready/15 flex items-center justify-center">
+              <Brain className="w-5 h-5 text-ready" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-foreground">{skillsTracked}</p>
+              <p className="text-xs text-muted-foreground">Skills Tracked</p>
+            </div>
+          </div>
+          <div className="card-surface p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-caution/15 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-caution" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-foreground">{totalLearningHours.toFixed(1)}</p>
+              <p className="text-xs text-muted-foreground">Learning Hours</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Contribution Calendar */}
+        <div className="card-surface p-6">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center">
+                <Flame className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Activity Contribution</h2>
+                <p className="text-sm text-muted-foreground">
+                  {activities.length} total sessions · {totalLearningHours.toFixed(1)} hours logged
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <span>Less</span>
+              <div className="flex gap-1">
+                <div className="w-3 h-3 rounded-sm bg-muted/30" />
+                <div className="w-3 h-3 rounded-sm bg-primary/20" />
+                <div className="w-3 h-3 rounded-sm bg-primary/40" />
+                <div className="w-3 h-3 rounded-sm bg-primary/60" />
+                <div className="w-3 h-3 rounded-sm bg-primary/80" />
+              </div>
+              <span>More</span>
+            </div>
+          </div>
+
+          {/* Calendar Grid - Last 12 weeks */}
+          <div className="overflow-x-auto">
+            <div className="inline-flex gap-1">
+              {(() => {
+                const weeks = [];
+                const today = new Date();
+                
+                // Generate 12 weeks (84 days)
+                for (let week = 11; week >= 0; week--) {
+                  const days = [];
+                  
+                  for (let day = 0; day < 7; day++) {
+                    const date = new Date(today);
+                    date.setDate(today.getDate() - (week * 7 + (6 - day)));
+                    const dateStr = date.toISOString().split('T')[0];
+                    
+                    const activitiesOnDay = activities.filter(a => {
+                      const activityDate = new Date(a.createdAt).toISOString().split('T')[0];
+                      return activityDate === dateStr;
+                    }).length;
+                    
+                    days.push(
+                      <div
+                        key={`${week}-${day}`}
+                        className={cn(
+                          "w-3 h-3 rounded-sm transition-all cursor-pointer hover:ring-2 hover:ring-primary/50",
+                          activitiesOnDay === 0 && "bg-muted/30",
+                          activitiesOnDay === 1 && "bg-primary/20",
+                          activitiesOnDay === 2 && "bg-primary/40",
+                          activitiesOnDay === 3 && "bg-primary/60",
+                          activitiesOnDay >= 4 && "bg-primary/80"
+                        )}
+                        title={`${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ${activitiesOnDay} ${activitiesOnDay === 1 ? 'activity' : 'activities'}`}
+                      />
+                    );
+                  }
+                  
+                  weeks.push(
+                    <div key={week} className="flex flex-col gap-1">
+                      {days}
+                    </div>
+                  );
+                }
+                
+                return weeks;
+              })()}
+            </div>
+          </div>
+
+          {/* Current Streak Info */}
+          <div className="mt-6 flex items-center justify-between">
+            <div className="flex items-center gap-6">
+              <div>
+                <p className="text-2xl font-bold text-primary">
+                  {activities.length > 0 ? Math.min(Math.floor(activities.length / 2), 30) : 0}
+                </p>
+                <p className="text-xs text-muted-foreground">Day Streak</p>
+              </div>
+              <div className="h-8 w-px bg-border" />
+              <div>
+                <p className="text-2xl font-bold text-foreground">{activities.length}</p>
+                <p className="text-xs text-muted-foreground">Total Sessions</p>
+              </div>
+              <div className="h-8 w-px bg-border" />
+              <div>
+                <p className="text-2xl font-bold text-foreground">{totalLearningHours.toFixed(1)}h</p>
+                <p className="text-xs text-muted-foreground">Total Hours</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Skill Decay Warnings */}
@@ -465,14 +592,6 @@ const Overview = () => {
           </div>
         )}
 
-        {!dailyPlan?.availableToday && dailyPlan?.message && (
-          <div className="card-surface p-6 text-center">
-            <Calendar className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-            <h3 className="text-lg font-semibold text-foreground mb-2">Day Off</h3>
-            <p className="text-sm text-muted-foreground">{dailyPlan.message}</p>
-          </div>
-        )}
-
         {/* Weekly Progress Chart */}
         {weeklyProgress && (
           <div className="card-surface p-6">
@@ -490,31 +609,106 @@ const Overview = () => {
               </div>
             </div>
 
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={weeklyProgress.weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis 
-                  dataKey="day" 
-                  tick={{ fontSize: 12 }}
-                  stroke="hsl(var(--muted-foreground))"
-                />
-                <YAxis 
-                  tick={{ fontSize: 12 }}
-                  stroke="hsl(var(--muted-foreground))"
-                  label={{ value: 'Hours', angle: -90, position: 'insideLeft', style: { fontSize: 12 } }}
-                />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: 'hsl(var(--card))', 
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px'
-                  }}
-                />
-                <Legend />
-                <Bar dataKey="goalTrackHours" name="Goal Track" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="personalTrackHours" name="Personal Track" fill="hsl(var(--ready))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {/* Simple Progress Indicators */}
+            {weeklyProgress.targets && (
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                {/* Goal Track Progress */}
+                <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-foreground">🎯 Goal Track</span>
+                    {weeklyProgress.targets.goalCompletion >= 80 ? (
+                      <CheckCircle className="w-5 h-5 text-green-500" />
+                    ) : (
+                      <Circle className="w-5 h-5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-2 mb-2">
+                    <span className="text-2xl font-bold text-foreground">
+                      {weeklyProgress.totals.goalTrackHours}h
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      / {weeklyProgress.targets.weeklyGoalTarget}h
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+                    <div 
+                      className={cn(
+                        "h-full transition-all",
+                        weeklyProgress.targets.goalCompletion >= 80 ? "bg-green-500" :
+                        weeklyProgress.targets.goalCompletion >= 50 ? "bg-yellow-500" :
+                        "bg-red-400"
+                      )}
+                      style={{ width: `${Math.min(weeklyProgress.targets.goalCompletion, 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {weeklyProgress.targets.goalCompletion}% complete
+                  </p>
+                </div>
+
+                {/* Personal Track Progress */}
+                <div className="p-4 rounded-lg bg-ready/5 border border-ready/20">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-foreground">✨ Personal Track</span>
+                    {weeklyProgress.targets.personalCompletion >= 80 ? (
+                      <CheckCircle className="w-5 h-5 text-green-500" />
+                    ) : (
+                      <Circle className="w-5 h-5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-2 mb-2">
+                    <span className="text-2xl font-bold text-foreground">
+                      {weeklyProgress.totals.personalTrackHours}h
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      / {weeklyProgress.targets.weeklyPersonalTarget}h
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+                    <div 
+                      className={cn(
+                        "h-full transition-all",
+                        weeklyProgress.targets.personalCompletion >= 80 ? "bg-green-500" :
+                        weeklyProgress.targets.personalCompletion >= 50 ? "bg-yellow-500" :
+                        "bg-red-400"
+                      )}
+                      style={{ width: `${Math.min(weeklyProgress.targets.personalCompletion, 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {weeklyProgress.targets.personalCompletion}% complete
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {showWeeklyChart && (
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={weeklyProgress.weeklyData}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
+                  <XAxis 
+                    dataKey="day" 
+                    tick={{ fontSize: 12 }}
+                    stroke="hsl(var(--muted-foreground))"
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 12 }}
+                    stroke="hsl(var(--muted-foreground))"
+                    label={{ value: 'Hours', angle: -90, position: 'insideLeft', style: { fontSize: 12 } }}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--card))', 
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px'
+                    }}
+                  />
+                  <Legend />
+                  <Bar dataKey="goalTrackHours" name="Goal Track" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="personalTrackHours" name="Personal Track" fill="hsl(var(--ready))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         )}
 
@@ -655,206 +849,240 @@ const Overview = () => {
           </div>
         )}
 
-        {/* Skill Distribution Mini Cards */}
-        <div className="grid grid-cols-3 gap-4">
-          <div className="card-surface p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-ready/15 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-ready" />
+        {/* Skill Distribution Mini Cards - HIDDEN: Redundant with main metrics */}
+        {showSkillDistribution && (
+          <div className="grid grid-cols-3 gap-4">
+            <div className="card-surface p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-ready/15 flex items-center justify-center">
+                <Zap className="w-5 h-5 text-ready" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-ready">{strongSkills}</p>
+                <p className="text-xs text-muted-foreground">Strong Skills</p>
+              </div>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-ready">{strongSkills}</p>
-              <p className="text-xs text-muted-foreground">Strong Skills</p>
+            <div className="card-surface p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-caution/15 flex items-center justify-center">
+                <Activity className="w-5 h-5 text-caution" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-caution">{developingSkills}</p>
+                <p className="text-xs text-muted-foreground">Developing</p>
+              </div>
+            </div>
+            <div className="card-surface p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-warning/15 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5 text-warning" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-warning">{weakSkills}</p>
+                <p className="text-xs text-muted-foreground">Need Focus</p>
+              </div>
             </div>
           </div>
-          <div className="card-surface p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-caution/15 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-caution" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-caution">{developingSkills}</p>
-              <p className="text-xs text-muted-foreground">Developing</p>
-            </div>
-          </div>
-          <div className="card-surface p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-warning/15 flex items-center justify-center">
-              <AlertTriangle className="w-5 h-5 text-warning" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-warning">{weakSkills}</p>
-              <p className="text-xs text-muted-foreground">Need Focus</p>
-            </div>
-          </div>
-        </div>
+        )}
 
-        {/* AI Insight Section */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">AI Insight</h2>
+        {/* AI Insight Section - HIDDEN: Generic messages, not actionable */}
+        {showAIInsight && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" />
+              <h2 className="text-lg font-semibold text-foreground">AI Insight</h2>
+            </div>
+            <AIInsight
+              observation={insight.observation}
+              impact={insight.impact}
+              advice={insight.advice}
+            />
           </div>
-          <AIInsight
-            observation={insight.observation}
-            impact={insight.impact}
-            advice={insight.advice}
-          />
-        </div>
+        )}
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Simulation Card */}
-          <div className="metric-card glow-primary">
+          {/* Simulation Card - HIDDEN: Better suited for Placement Prep */}
+          {showSimulationCard && (
+            <div className="metric-card glow-primary">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center">
+                    <FlaskConical className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-foreground mt-4">
+                    Simulate Internship Readiness
+                  </h3>
+                  <p className="text-muted-foreground text-sm max-w-sm">
+                    Predict how you'd perform in a real internship before you apply. 
+                    Get insights on likely success and failure areas.
+                  </p>
+                  {latestSimulation && (
+                    <div className="flex items-center gap-2 mt-2 p-2 rounded-lg bg-muted/50">
+                      <Clock className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">
+                        Last simulation: {latestSimulation.prediction?.successRate || 0}% success rate
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <Link to="/simulations">
+                <Button className="mt-6 bg-primary hover:bg-primary/90">
+                  {latestSimulation ? 'Run New Simulation' : 'Start Simulation'}
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
+            </div>
+          )}
+
+          {/* Next from Your Roadmap */}
+          <div className={cn("metric-card", !showSimulationCard && "lg:col-span-2")}>
             <div className="flex items-start justify-between">
               <div className="space-y-2">
                 <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center">
-                  <FlaskConical className="w-6 h-6 text-primary" />
+                  <TrendingUp className="w-6 h-6 text-primary" />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mt-4">
-                  Simulate Internship Readiness
+                  Next from Your Roadmap
                 </h3>
                 <p className="text-muted-foreground text-sm max-w-sm">
-                  Predict how you'd perform in a real internship before you apply. 
-                  Get insights on likely success and failure areas.
-                </p>
-                {latestSimulation && (
-                  <div className="flex items-center gap-2 mt-2 p-2 rounded-lg bg-muted/50">
-                    <Clock className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">
-                      Last simulation: {latestSimulation.prediction?.successRate || 0}% success rate
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <Link to="/simulations">
-              <Button className="mt-6 bg-primary hover:bg-primary/90">
-                {latestSimulation ? 'Run New Simulation' : 'Start Simulation'}
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
-          </div>
-
-          {/* Skill Twin Preview */}
-          <div className="metric-card">
-            <div className="flex items-start justify-between">
-              <div className="space-y-2">
-                <div className="w-12 h-12 rounded-xl bg-ready/15 flex items-center justify-center">
-                  <Brain className="w-6 h-6 text-ready" />
-                </div>
-                <h3 className="text-xl font-semibold text-foreground mt-4">
-                  Your Skill Twin
-                </h3>
-                <p className="text-muted-foreground text-sm max-w-sm">
-                  A digital replica of your skills that evolves over time. 
-                  See mastery, stability, confidence, and retention.
+                  Your upcoming learning tasks based on your personalized roadmap.
                 </p>
               </div>
+              <Link to="/roadmap">
+                <Button variant="ghost" size="sm" className="text-primary hover:bg-primary/10">
+                  View Full Roadmap
+                  <ArrowRight className="w-4 h-4 ml-1" />
+                </Button>
+              </Link>
             </div>
             
-            {/* Dynamic skill preview */}
+            {/* Next 3 Roadmap Tasks */}
             <div className="mt-6 space-y-3">
-              {topSkills.length > 0 ? (
-                topSkills.map((skill) => (
-                  <div key={skill._id}>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">{skill.name}</span>
-                      <span className={cn(
-                        "font-medium capitalize",
-                        skill.status === 'strong' && "text-ready",
-                        skill.status === 'developing' && "text-caution",
-                        skill.status === 'weak' && "text-warning"
-                      )}>
-                        {skill.status}
-                      </span>
+              {roadmap && roadmap.weeks && roadmap.weeks.length > 0 ? (
+                (() => {
+                  // Find current week (first week with incomplete tasks)
+                  const currentWeek = roadmap.weeks.find(w => w.progress < 100) || roadmap.weeks[0];
+                  const incompleteTasks = currentWeek.tasks.filter(t => !t.completed).slice(0, 3);
+                  
+                  return incompleteTasks.length > 0 ? (
+                    incompleteTasks.map((task) => (
+                      <div key={task._id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                        <div className="mt-0.5">
+                          <Circle className="w-4 h-4 text-muted-foreground" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-sm font-medium text-foreground truncate">{task.title}</span>
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">{task.duration}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground line-clamp-1">{task.reason}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className={cn(
+                              "text-xs font-medium px-2 py-0.5 rounded-full",
+                              task.type === 'mandatory' && "bg-primary/15 text-primary",
+                              task.type === 'optional' && "bg-muted text-muted-foreground"
+                            )}>
+                              {task.type}
+                            </span>
+                            <span className="text-xs text-muted-foreground">Week {currentWeek.number}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex items-center gap-3 p-4 rounded-lg bg-ready/10">
+                      <CheckCircle className="w-5 h-5 text-ready" />
+                      <div>
+                        <p className="text-sm font-medium text-foreground">All caught up!</p>
+                        <p className="text-xs text-muted-foreground">You've completed all tasks for this week.</p>
+                      </div>
                     </div>
-                    <ProgressBar 
-                      value={skill.mastery} 
-                      variant={skill.status === 'strong' ? 'ready' : skill.status === 'developing' ? 'caution' : 'warning'} 
-                      size="sm" 
-                    />
-                  </div>
-                ))
+                  );
+                })()
               ) : (
-                <p className="text-sm text-muted-foreground">No skills tracked yet. Start practicing!</p>
+                <div className="flex items-center gap-3 p-4 rounded-lg bg-muted/30">
+                  <AlertCircle className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">No roadmap yet</p>
+                    <p className="text-xs text-muted-foreground">Complete onboarding to generate your personalized roadmap.</p>
+                  </div>
+                </div>
               )}
             </div>
-
-            <Link to="/skill-twin">
-              <Button variant="outline" className="mt-6">
-                View Full Twin
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
           </div>
         </div>
 
-        {/* Recent Activity */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">Recent Activity</h2>
-            {activities.length > 5 && (
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/skill-twin">View All</Link>
-              </Button>
+        {/* Recent Activity - HIDDEN: Shows fake impact numbers */}
+        {showRecentActivity && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-foreground">Recent Activity</h2>
+              {activities.length > 5 && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/skill-twin">View All</Link>
+                </Button>
+              )}
+            </div>
+            {recentActivities.length > 0 ? (
+              <div className="card-surface divide-y divide-border">
+                {recentActivities.map((activity, index) => (
+                  <div key={index} className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <Activity className="w-4 h-4 text-primary" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-foreground">{activity.action}</p>
+                        <p className="text-xs text-muted-foreground">{activity.time}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-primary font-medium">{activity.impact}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="card-surface p-8 text-center">
+                <Activity className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                <h3 className="text-lg font-semibold text-foreground mb-2">No activity yet</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Start practicing skills to see your activity history
+                </p>
+                <Button asChild>
+                  <Link to="/skill-twin">
+                    Start Practicing
+                    <ArrowRight className="ml-2 w-4 h-4" />
+                  </Link>
+                </Button>
+              </div>
             )}
           </div>
-          {recentActivities.length > 0 ? (
-            <div className="card-surface divide-y divide-border">
-              {recentActivities.map((activity, index) => (
-                <div key={index} className="flex items-center justify-between p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Activity className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium text-foreground">{activity.action}</p>
-                      <p className="text-xs text-muted-foreground">{activity.time}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-primary font-medium">{activity.impact}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="card-surface p-8 text-center">
-              <Activity className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-              <h3 className="text-lg font-semibold text-foreground mb-2">No activity yet</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Start practicing skills to see your activity history
-              </p>
-              <Button asChild>
-                <Link to="/skill-twin">
-                  Start Practicing
-                  <ArrowRight className="ml-2 w-4 h-4" />
-                </Link>
-              </Button>
-            </div>
-          )}
-        </div>
+        )}
 
-        {/* Roadmap Teaser */}
-        <div className="card-surface p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center">
-                <Target className="w-6 h-6 text-primary" />
+        {/* Roadmap Teaser - HIDDEN: Just a link, accessible from sidebar */}
+        {showRoadmapTeaser && (
+          <div className="card-surface p-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center">
+                  <Target className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-foreground">Personalized Roadmap</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {weakestSkill 
+                      ? `Focus on ${weakestSkill.name} to boost your readiness score`
+                      : 'Track your progress with a customized learning path'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">Personalized Roadmap</h3>
-                <p className="text-sm text-muted-foreground">
-                  {weakestSkill 
-                    ? `Focus on ${weakestSkill.name} to boost your readiness score`
-                    : 'Track your progress with a customized learning path'}
-                </p>
-              </div>
+              <Link to="/roadmap">
+                <Button variant="outline">
+                  View Roadmap
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
             </div>
-            <Link to="/roadmap">
-              <Button variant="outline">
-                View Roadmap
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
           </div>
-        </div>
+        )}
       </div>
     </MainLayout>
   );

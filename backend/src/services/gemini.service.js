@@ -57,28 +57,70 @@ class GeminiService {
       return await this.executeWithFallback(async (client) => {
         const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
-        const prompt = `You are an AI career coach analyzing a student's skill profile for internship readiness.
+        // Calculate additional context
+        const strongSkills = skills.filter(s => s.status === 'strong').length;
+        const weakSkills = skills.filter(s => s.status === 'weak').length;
+        const developingSkills = skills.filter(s => s.status === 'developing').length;
+        const avgConfidence = skills.reduce((sum, s) => sum + (s.confidence || 50), 0) / skills.length;
+        const avgStability = skills.reduce((sum, s) => sum + (s.stability || 50), 0) / skills.length;
+        
+        const prompt = `You are a Skill Twin AI - an expert career coach analyzing a student's technical profile for internship/interview readiness.
 
-## Student Profile
-- Overall Readiness: ${readinessScore}%
-- Total Skills Tracked: ${skills.length}
-- Weakest Skill: ${weakestSkill?.name || 'N/A'} (${weakestSkill?.mastery || 0}% mastery)
-- Strongest Skill: ${strongestSkill?.name || 'N/A'} (${strongestSkill?.mastery || 0}% mastery)
+## COMPLETE SKILL PROFILE:
+**Readiness Score:** ${readinessScore}% ${readinessScore >= 70 ? '(Interview Ready! ✅)' : readinessScore >= 50 ? '(Developing 📈)' : '(Needs Work ⚠️)'}
+**Total Skills:** ${skills.length} tracked
+**Status Distribution:** ${strongSkills} strong, ${developingSkills} developing, ${weakSkills} weak
+**Average Confidence:** ${Math.round(avgConfidence)}% (pressure handling)
+**Average Stability:** ${Math.round(avgStability)}% (consistency)
 
-## Skill Breakdown:
-${skills.map(s => `- ${s.name}: ${s.mastery}% mastery, ${s.confidence}% confidence (${s.status})`).join('\n')}
+**Top Skill:** ${strongestSkill?.name || 'N/A'} - ${strongestSkill?.mastery || 0}% mastery, ${strongestSkill?.confidence || 0}% confidence
+**Weakest Skill:** ${weakestSkill?.name || 'N/A'} - ${weakestSkill?.mastery || 0}% mastery, ${weakestSkill?.confidence || 0}% confidence
 
-Generate a concise, personalized insight (3-4 sentences) with:
-1. An observation about their current state
-2. The impact on internship readiness  
-3. Specific actionable advice
+## DETAILED SKILL BREAKDOWN:
+${skills.slice(0, 10).map(s => `• ${s.name}: ${s.mastery}% mastery, ${s.confidence}% confidence, ${s.stability}% stability (${s.status})`).join('\n')}
+${skills.length > 10 ? `\n... and ${skills.length - 10} more skills` : ''}
 
-Be encouraging but honest. Focus on what matters most for getting interviews.`;
+## YOUR TASK:
+Generate a highly personalized, data-driven insight that addresses their SPECIFIC situation. Don't be generic.
+
+**If readiness >= 70%:** Celebrate their achievement, mention specific strong skills, suggest advanced practice or interview prep
+**If readiness 50-69%:** Acknowledge progress, identify the 1-2 critical skills holding them back, give timeline to reach 70%
+**If readiness < 50%:** Be honest but encouraging, identify clear focus areas, provide step-by-step plan
+
+**Structure your response as JSON:**
+{
+  "observation": "One clear, specific sentence about their current state (use exact numbers and skill names)",
+  "impact": "One sentence on how this affects their interview/job prospects (be specific about what they CAN and CAN'T do yet)",
+  "advice": "One actionable sentence with SPECIFIC next steps (which skills, how many sessions, timeline)"
+}
+
+**Quality Standards:**
+- Use their ACTUAL skill names and numbers (e.g., "Your React mastery at 45% is below the 60% threshold most teams expect")
+- Reference specific metrics (e.g., "Your 3-day practice streak shows commitment, but weak stability (${Math.round(avgStability)}%) suggests inconsistent performance")
+- Give concrete timelines (e.g., "Focus on ${weakestSkill?.name} with 3 sessions this week to reach 60% mastery")
+- Avoid generic phrases like "keep practicing" - be SPECIFIC
+
+Return ONLY the JSON object, no other text.`;
 
         const result = await model.generateContent(prompt);
         const response = result.response.text();
         
-        // Parse into structured format
+        // Try to parse JSON response
+        try {
+          const jsonMatch = response.match(/\{[\s\S]*?\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            return {
+              observation: parsed.observation || response.split('\n')[0],
+              impact: parsed.impact || response.split('\n')[1] || "This affects your interview readiness.",
+              advice: parsed.advice || response.split('\n')[2] || `Focus on ${weakestSkill?.name || 'weak areas'} to improve.`
+            };
+          }
+        } catch (parseError) {
+          console.log('⚠️ Failed to parse JSON, using text fallback');
+        }
+        
+        // Fallback: Parse as plain text
         const lines = response.split('\n').filter(l => l.trim());
         return {
           observation: lines[0] || response.substring(0, 200),
@@ -88,11 +130,14 @@ Be encouraging but honest. Focus on what matters most for getting interviews.`;
       });
     } catch (error) {
       console.error('Gemini API error:', error);
-      // Fallback to template
+      // Enhanced context-aware fallback
+      const strongSkills = skills.filter(s => s.status === 'strong').length;
+      const weakSkills = skills.filter(s => s.status === 'weak').length;
+      
       return {
-        observation: `Your profile shows ${readinessScore >= 70 ? 'strong' : 'developing'} technical skills with ${strongestSkill?.name || 'some areas'} as your strength.`,
-        impact: `${weakestSkill ? `However, ${weakestSkill.name} needs improvement to meet industry standards.` : 'Continue building depth in your skillset.'}`,
-        advice: `Focus on ${weakestSkill?.name || 'fundamentals'} through daily practice for 2-3 weeks.`
+        observation: `Your profile shows ${readinessScore >= 70 ? 'strong' : readinessScore >= 50 ? 'developing' : 'emerging'} technical skills at ${readinessScore}% readiness with ${strongSkills} strong skill${strongSkills !== 1 ? 's' : ''}.`,
+        impact: `${weakSkills > 0 ? `However, ${weakSkills} weak skill${weakSkills !== 1 ? 's' : ''} (especially ${weakestSkill?.name}) ${weakSkills === 1 ? 'needs' : 'need'} improvement to meet industry standards.` : 'You\'re competitive for most entry-level technical roles!'}`,
+        advice: `${weakestSkill ? `Dedicate 3 focused sessions this week to ${weakestSkill.name} to boost mastery from ${Math.round(weakestSkill.mastery)}% to 60%+.` : 'Continue deepening your strongest skills through advanced projects.'}`
       };
     }
   }

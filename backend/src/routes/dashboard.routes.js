@@ -122,13 +122,22 @@ router.get('/weekly-progress', authenticate, async (req, res) => {
     }
 
     // Populate stats from activities
-    const goalSkillIds = (user.learningTracks?.goalTrack?.skills || []).map(s => s.toString());
+    // Learning tracks store skill NAMES, not IDs - need to match by name
+    const goalSkillNames = (user.learningTracks?.goalTrack?.skills || []).map(s => s.toLowerCase());
+    
+    // Get skill name to ID mapping
+    const allUserSkills = await Skill.find({ userId: req.user.userId });
+    const skillIdToName = {};
+    allUserSkills.forEach(skill => {
+      skillIdToName[skill._id.toString()] = skill.name.toLowerCase();
+    });
     
     activities.forEach(activity => {
       const dateKey = activity.createdAt.toISOString().split('T')[0];
       if (dailyStats[dateKey]) {
         const hours = activity.duration ? activity.duration / 60 : 0.5; // Default 30 min
-        const isGoalTrack = goalSkillIds.includes(activity.skillId?.toString());
+        const skillName = skillIdToName[activity.skillId?.toString()] || '';
+        const isGoalTrack = goalSkillNames.includes(skillName);
         
         if (isGoalTrack) {
           dailyStats[dateKey].goalTrackHours += hours;
@@ -147,6 +156,16 @@ router.get('/weekly-progress', authenticate, async (req, res) => {
     const totalPersonalHours = weeklyData.reduce((sum, day) => sum + day.personalTrackHours, 0);
     const totalSessions = weeklyData.reduce((sum, day) => sum + day.sessionsCompleted, 0);
 
+    // Calculate weekly targets (7 days * daily hours)
+    const dailyGoalHours = user.learningTracks?.goalTrack?.hoursPerDay || 0;
+    const dailyPersonalHours = user.learningTracks?.personalTrack?.hoursPerDay || 0;
+    const weeklyGoalTarget = dailyGoalHours * 7;
+    const weeklyPersonalTarget = dailyPersonalHours * 7;
+
+    // Calculate completion percentages
+    const goalCompletion = weeklyGoalTarget > 0 ? Math.round((totalGoalHours / weeklyGoalTarget) * 100) : 0;
+    const personalCompletion = weeklyPersonalTarget > 0 ? Math.round((totalPersonalHours / weeklyPersonalTarget) * 100) : 0;
+
     res.json({
       weeklyData,
       totals: {
@@ -154,6 +173,12 @@ router.get('/weekly-progress', authenticate, async (req, res) => {
         personalTrackHours: Math.round(totalPersonalHours * 10) / 10,
         totalHours: Math.round((totalGoalHours + totalPersonalHours) * 10) / 10,
         sessionsCompleted: totalSessions
+      },
+      targets: {
+        weeklyGoalTarget: Math.round(weeklyGoalTarget * 10) / 10,
+        weeklyPersonalTarget: Math.round(weeklyPersonalTarget * 10) / 10,
+        goalCompletion,
+        personalCompletion
       }
     });
 

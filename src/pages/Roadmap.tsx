@@ -4,10 +4,12 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { AIInsight } from "@/components/shared/AIInsight";
 import { ProgressBar } from "@/components/shared/ProgressBar";
 import { CourseRecommendations } from "@/components/shared/CourseRecommendations";
+import { RegulationLockModal } from "@/components/shared/RegulationLockModal";
 import { Button } from "@/components/ui/button";
 import { useSkillTwin } from "@/context/SkillTwinContext";
 import { useAuth } from "@/context/AuthContext";
-import { Map, CheckCircle, Circle, Clock, ArrowRight, Loader2, RefreshCw, Sparkles, Plus, Play, Trophy, Star, Calendar, TrendingUp, PartyPopper, GraduationCap, Book, ExternalLink } from "lucide-react";
+import { regulationApi } from "@/lib/api";
+import { Map, CheckCircle, Circle, Clock, ArrowRight, Loader2, RefreshCw, Sparkles, Plus, Play, Trophy, Star, Calendar, TrendingUp, PartyPopper, GraduationCap, Book, ExternalLink, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Task {
@@ -47,6 +49,22 @@ const Roadmap = () => {
   const [completingTask, setCompletingTask] = useState<string | null>(null);
   const [celebratingWeek, setCelebratingWeek] = useState<number | null>(null);
   const [welcomeMessage, setWelcomeMessage] = useState<string | null>(null);
+  
+  // Regulation engine state
+  const [weekLocks, setWeekLocks] = useState<Record<number, { locked: boolean; reason: string; message: string; robotMessage?: string; requirements?: any }>>({});
+  const [lockModal, setLockModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    reason: string;
+    message: string;
+    robotMessage?: string;
+    requirements?: any;
+  }>({
+    isOpen: false,
+    title: '',
+    reason: '',
+    message: ''
+  });
 
   const weakestSkill = getWeakestSkill();
   
@@ -132,12 +150,44 @@ const Roadmap = () => {
         }))
       }));
       setLocalRoadmap(formattedWeeks);
+      
+      // Check progression locks for future weeks
+      checkWeekLocks(formattedWeeks);
     } else if (!isLoading && isConnected) {
       // If no roadmap exists, trigger backend generation
       console.log('No roadmap found, triggering backend generation...');
       handleRegenerateRoadmap();
     }
   }, [roadmap]);
+  
+  // Check which weeks are locked by regulation engine
+  const checkWeekLocks = async (weeks: Week[]) => {
+    const locks: Record<number, any> = {};
+    const currentWeek = weeks.find(w => w.progress < 100)?.number || weeks.length;
+    
+    // Check each week after the current one
+    for (const week of weeks) {
+      if (week.number > currentWeek) {
+        try {
+          const progression = await regulationApi.checkRoadmapProgression(week.number);
+          if (!progression.allowed) {
+            locks[week.number] = {
+              locked: true,
+              reason: progression.reason,
+              message: progression.message,
+              robotMessage: progression.robotMessage,
+              requirements: progression.requirements
+            };
+          }
+        } catch (error) {
+          console.error(`Failed to check week ${week.number} lock:`, error);
+          // Fail open - don't lock on error
+        }
+      }
+    }
+    
+    setWeekLocks(locks);
+  };
 
   const handleCompleteTask = async (weekNumber: number, taskId: string) => {
     setCompletingTask(taskId);
@@ -293,18 +343,6 @@ const Roadmap = () => {
               </div>
             </div>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={handleRegenerateRoadmap}
-            disabled={isGenerating}
-          >
-            {isGenerating ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <RefreshCw className="w-4 h-4 mr-2" />
-            )}
-            Regenerate
-          </Button>
         </div>
 
         {/* Overall Progress */}
@@ -333,11 +371,45 @@ const Roadmap = () => {
 
           {localRoadmap.map((week, weekIndex) => {
             const isCurrentWeek = week.number === getCurrentWeekNumber();
+            const weekLock = weekLocks[week.number];
+            const isLocked = weekLock?.locked || false;
+            
             return (
             <div key={week.number} className={cn(
               "relative animate-slide-up",
-              isCurrentWeek && "scale-[1.02]"
-            )} style={{ animationDelay: `${weekIndex * 100}ms` }}>
+              isCurrentWeek && "scale-[1.02]",
+              isLocked && "opacity-60"
+            )} 
+            style={{ animationDelay: `${weekIndex * 100}ms` }}
+            data-current-week={isCurrentWeek}
+            >
+              {/* Locked Week Overlay */}
+              {isLocked && (
+                <div 
+                  className="absolute inset-0 z-20 bg-background/60 backdrop-blur-[2px] rounded-lg cursor-pointer flex items-center justify-center group"
+                  onClick={() => setLockModal({
+                    isOpen: true,
+                    title: `Week ${week.number} Locked`,
+                    reason: "incomplete_previous",
+                    message: `Complete Week ${week.number - 1} to unlock this week`,
+                    robotMessage: "Focus on mastering your current week before moving forward. Consistent progress is key! 🎯",
+                    requirements: []
+                  })}
+                >
+                  <div className="card-surface p-6 shadow-xl border-2 border-warning/30 transform group-hover:scale-105 transition-transform">
+                    <div className="flex items-center gap-3 mb-2">
+                      <Lock className="w-6 h-6 text-warning" />
+                      <h3 className="text-lg font-bold text-foreground">Week Locked</h3>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-3">Complete Week {week.number - 1} to continue</p>
+                    <Button size="sm" variant="outline">
+                      View Details
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              
               {/* Current Week Badge */}
               {isCurrentWeek && week.progress < 100 && (
                 <div className="absolute -top-2 left-16 z-20 px-3 py-1 bg-primary text-primary-foreground text-xs font-bold rounded-full animate-pulse shadow-lg">
@@ -523,6 +595,26 @@ const Roadmap = () => {
         {/* Course Recommendations */}
         <CourseRecommendations maxItems={3} />
       </div>
+      
+      {/* Regulation Lock Modal */}
+      <RegulationLockModal
+        isOpen={lockModal.isOpen}
+        onClose={() => setLockModal({ ...lockModal, isOpen: false })}
+        title={lockModal.title}
+        reason={lockModal.reason}
+        message={lockModal.message}
+        robotMessage={lockModal.robotMessage}
+        requirements={lockModal.requirements}
+        actionLabel="Continue Learning"
+        onActionClick={() => {
+          setLockModal({ ...lockModal, isOpen: false });
+          // Scroll to current week
+          const currentWeekElement = document.querySelector('[data-current-week="true"]');
+          if (currentWeekElement) {
+            currentWeekElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }}
+      />
     </MainLayout>
   );
 };

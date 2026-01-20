@@ -17,7 +17,8 @@ import {
   Sparkles,
   BookOpen,
   Target,
-  Share2
+  Share2,
+  Award
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -33,10 +34,11 @@ import { cn } from "@/lib/utils";
 const studentNavItems = [
   { path: "/", label: "Overview", icon: LayoutDashboard },
   { path: "/skill-twin", label: "Skill Twin", icon: Brain },
-  { path: "/cognitive", label: "Cognitive Lab", icon: Sparkles },
+  { path: "/cognitive", label: "Practice Lab", icon: Sparkles },
   { path: "/roadmap", label: "Roadmap", icon: Map },
   { path: "/courses", label: "Courses", icon: BookOpen },
   { path: "/placement-prep", label: "Placement Prep", icon: Target },
+  { path: "/resume-templates", label: "Resume Templates", icon: Award },
   { path: "/community-notes", label: "Community Notes", icon: Share2 },
   { path: "/simulations", label: "Simulations", icon: FlaskConical },
   { path: "/opportunities", label: "Opportunities", icon: Briefcase },

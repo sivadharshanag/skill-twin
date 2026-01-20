@@ -4,6 +4,7 @@ import ThoughtAlignment from '../models/ThoughtAlignment.model.js';
 import User from '../models/User.model.js';
 import Skill from '../models/Skill.model.js';
 import alignmentAnalysisService from '../services/alignmentAnalysis.service.js';
+import cognitiveInsightsService from '../services/cognitiveInsights.service.js';
 
 const router = express.Router();
 
@@ -107,6 +108,33 @@ const PRACTICE_PROBLEMS = [
     constraints: ['nums1.length == m', 'nums2.length == n', 'The overall run time complexity should be O(log (m+n))']
   }
 ];
+
+/**
+ * GET /api/cognitive/insights
+ * Get dynamic, real-time cognitive insights based on user's metrics
+ */
+router.get('/insights', authenticate, async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    
+    const insights = await cognitiveInsightsService.generateInsights(userId);
+    
+    res.json({
+      success: true,
+      insights,
+      count: insights.length,
+      generatedAt: new Date().toISOString()
+    });
+    
+  } catch (error) {
+    console.error('Error fetching cognitive insights:', error);
+    res.status(500).json({ 
+      success: false,
+      error: 'Failed to generate insights',
+      insights: [] 
+    });
+  }
+});
 
 /**
  * GET /api/cognitive/problems

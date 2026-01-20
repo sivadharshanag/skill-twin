@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
-import { practiceApi, roadmapApi, skillQuizApi, SkillQuizResult } from '../lib/api';
+import { practiceApi, roadmapApi, skillQuizApi, regulationApi, SkillQuizResult } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { ProgressBar } from '../components/shared/ProgressBar';
 import { SkillQuiz } from '../components/shared/SkillQuiz';
+import { RegulationLockModal } from '../components/shared/RegulationLockModal';
 import Editor from '@monaco-editor/react';
 import '../lib/monacoSetup'; // Configure Monaco
 import {
@@ -192,6 +193,21 @@ const Practice = () => {
   const [result, setResult] = useState<SessionResult | null>(null);
   const [finalResult, setFinalResult] = useState<FinalResult | null>(null);
   
+  // Regulation engine state
+  const [lockModal, setLockModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    reason: string;
+    message: string;
+    robotMessage?: string;
+    requirements?: any;
+  }>({
+    isOpen: false,
+    title: '',
+    reason: '',
+    message: ''
+  });
+  
   // Stats for the session
   const [challengeCount, setChallengeCount] = useState<number>(0);
   const [correctCount, setCorrectCount] = useState<number>(0);
@@ -217,6 +233,27 @@ const Practice = () => {
     if (!skillName) {
       navigate('/');
       return;
+    }
+    
+    // Check eligibility with regulation engine (for timed/pressure modes)
+    if (mode === 'coding') {
+      try {
+        const eligibility = await regulationApi.checkPracticeEligibility('timed', skillName);
+        if (!eligibility.allowed) {
+          setLockModal({
+            isOpen: true,
+            title: 'Practice Mode Locked',
+            reason: eligibility.reason,
+            message: eligibility.message,
+            robotMessage: eligibility.robotMessage,
+            requirements: eligibility.requirements
+          });
+          return;
+        }
+      } catch (error) {
+        console.error('Regulation check failed (allowing practice):', error);
+        // Fail open - allow practice if regulation check fails
+      }
     }
     
     setSessionState('loading');
@@ -791,6 +828,19 @@ const Practice = () => {
           </div>
         )}
       </div>
+      
+      {/* Regulation Lock Modal */}
+      <RegulationLockModal
+        isOpen={lockModal.isOpen}
+        onClose={() => setLockModal({ ...lockModal, isOpen: false })}
+        title={lockModal.title}
+        reason={lockModal.reason}
+        message={lockModal.message}
+        robotMessage={lockModal.robotMessage}
+        requirements={lockModal.requirements}
+        actionLabel="Practice Untimed"
+        onActionClick={() => navigate(`/practice?skill=${skillName}&mode=quiz`)}
+      />
     </MainLayout>
   );
 };

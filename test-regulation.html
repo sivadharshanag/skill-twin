@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Regulation Engine Test Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      padding: 2rem;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 0.5rem;
+      font-size: 2rem;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 2rem;
+      font-size: 0.9rem;
+    }
+    .section {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      border-left: 4px solid #667eea;
+    }
+    .section h2 {
+      color: #667eea;
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+    }
+    .test-button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-right: 0.5rem;
+      margin-bottom: 0.5rem;
+      transition: all 0.2s;
+    }
+    .test-button:hover {
+      background: #5a67d8;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    .test-button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .result {
+      background: white;
+      border-radius: 6px;
+      padding: 1rem;
+      margin-top: 1rem;
+      border: 1px solid #e1e4e8;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .result.success { border-left: 4px solid #28a745; }
+    .result.error { border-left: 4px solid #dc3545; }
+    .result.locked { border-left: 4px solid #ffc107; background: #fffbf0; }
+    .token-input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 2px solid #e1e4e8;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+    }
+    .token-input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 0.5rem;
+    }
+    .badge.allowed { background: #d4edda; color: #155724; }
+    .badge.locked { background: #fff3cd; color: #856404; }
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 0.5rem;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: white;
+      padding: 1rem;
+      border-radius: 8px;
+      border: 2px solid #e1e4e8;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: #667eea;
+    }
+    .stat-label {
+      color: #666;
+      font-size: 0.85rem;
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 Regulation Engine Test Dashboard</h1>
+    <p class="subtitle">Test all regulation endpoints and see the intelligent gatekeeper in action</p>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-value" id="testCount">0</div>
+        <div class="stat-label">Tests Run</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="allowedCount">0</div>
+        <div class="stat-label">Allowed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="lockedCount">0</div>
+        <div class="stat-label">Locked</div>
+      </div>
+    </div>
+
+    <!-- Token Setup -->
+    <div class="section">
+      <h2>1️⃣ Setup Authentication</h2>
+      <p style="margin-bottom: 0.5rem; color: #666;">
+        Open DevTools → Application → Local Storage → Copy 'token' value:
+      </p>
+      <input 
+        type="text" 
+        id="tokenInput" 
+        class="token-input" 
+        placeholder="Paste your JWT token here..."
+      >
+    </div>
+
+    <!-- Practice Eligibility Tests -->
+    <div class="section">
+      <h2>2️⃣ Practice Eligibility Tests</h2>
+      <button class="test-button" onclick="testPractice('timed', 'React')">Test Timed Mode</button>
+      <button class="test-button" onclick="testPractice('interview')">Test Interview Mode</button>
+      <button class="test-button" onclick="testPractice('pressure', 'JavaScript')">Test Pressure Mode</button>
+      <div id="practiceResult"></div>
+    </div>
+
+    <!-- Roadmap Progression Tests -->
+    <div class="section">
+      <h2>3️⃣ Roadmap Progression Tests</h2>
+      <button class="test-button" onclick="testRoadmap(2)">Test Week 2</button>
+      <button class="test-button" onclick="testRoadmap(3)">Test Week 3</button>
+      <button class="test-button" onclick="testRoadmap(5)">Test Week 5</button>
+      <div id="roadmapResult"></div>
+    </div>
+
+    <!-- Feature Access Tests -->
+    <div class="section">
+      <h2>4️⃣ Feature Access Tests</h2>
+      <button class="test-button" onclick="testFeature('internship_applications')">Internships</button>
+      <button class="test-button" onclick="testFeature('advanced_simulations')">Advanced Sims</button>
+      <button class="test-button" onclick="testFeature('peer_comparison')">Peer Compare</button>
+      <button class="test-button" onclick="testFeature('pressure_challenges')">Pressure Tests</button>
+      <div id="featureResult"></div>
+    </div>
+
+    <!-- Intervention Messages -->
+    <div class="section">
+      <h2>5️⃣ Intervention Messages</h2>
+      <button class="test-button" onclick="testIntervention('overview')">Overview Context</button>
+      <button class="test-button" onclick="testIntervention('practice')">Practice Context</button>
+      <button class="test-button" onclick="testIntervention('general')">General Context</button>
+      <div id="interventionResult"></div>
+    </div>
+
+    <!-- Dashboard Test -->
+    <div class="section">
+      <h2>6️⃣ Dashboard (Batch All Checks)</h2>
+      <button class="test-button" onclick="testDashboard()">Load Full Dashboard</button>
+      <div id="dashboardResult"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:3001/api';
+    let stats = { tests: 0, allowed: 0, locked: 0 };
+
+    function getToken() {
+      return document.getElementById('tokenInput').value.trim();
+    }
+
+    function updateStats() {
+      document.getElementById('testCount').textContent = stats.tests;
+      document.getElementById('allowedCount').textContent = stats.allowed;
+      document.getElementById('lockedCount').textContent = stats.locked;
+    }
+
+    function displayResult(elementId, data, endpoint) {
+      const resultDiv = document.getElementById(elementId);
+      stats.tests++;
+      
+      if (data.error) {
+        resultDiv.innerHTML = `<div class="result error">${JSON.stringify(data, null, 2)}</div>`;
+        return;
+      }
+
+      const isLocked = data.allowed === false || data.success === false;
+      if (isLocked) stats.locked++;
+      else stats.allowed++;
+      updateStats();
+
+      const badge = isLocked ? 
+        '<span class="badge locked">🔒 LOCKED</span>' : 
+        '<span class="badge allowed">✅ ALLOWED</span>';
+
+      let html = `<div class="result ${isLocked ? 'locked' : 'success'}">`;
+      html += `<strong>${endpoint}</strong> ${badge}\n\n`;
+      
+      if (data.robotMessage) {
+        html += `🤖 Robot Says:\n"${data.robotMessage}"\n\n`;
+      }
+      
+      if (data.message) {
+        html += `📋 Message:\n${data.message}\n\n`;
+      }
+      
+      if (data.requirements) {
+        html += `📊 Requirements:\n${JSON.stringify(data.requirements, null, 2)}\n\n`;
+      }
+      
+      html += `Full Response:\n${JSON.stringify(data, null, 2)}`;
+      html += `</div>`;
+      
+      resultDiv.innerHTML = html;
+    }
+
+    async function makeRequest(endpoint, options = {}) {
+      const token = getToken();
+      if (!token) {
+        alert('Please enter your JWT token first!');
+        return { error: 'No token provided' };
+      }
+
+      try {
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+          ...options,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            ...options.headers
+          }
+        });
+        return await response.json();
+      } catch (error) {
+        return { error: error.message };
+      }
+    }
+
+    async function testPractice(mode, skillName = '') {
+      const skill = skillName ? `?skillName=${skillName}` : '';
+      const data = await makeRequest(`/regulation/practice-eligibility/${mode}${skill}`);
+      displayResult('practiceResult', data, `Practice: ${mode} mode`);
+    }
+
+    async function testRoadmap(weekNumber) {
+      const data = await makeRequest(`/regulation/roadmap-progression/${weekNumber}`);
+      displayResult('roadmapResult', data, `Roadmap: Week ${weekNumber}`);
+    }
+
+    async function testFeature(featureName) {
+      const data = await makeRequest(`/regulation/feature-access/${featureName}`);
+      displayResult('featureResult', data, `Feature: ${featureName}`);
+    }
+
+    async function testIntervention(context) {
+      const data = await makeRequest(`/regulation/intervention-message?context=${context}`);
+      displayResult('interventionResult', data, `Intervention: ${context}`);
+    }
+
+    async function testDashboard() {
+      const data = await makeRequest('/regulation/dashboard');
+      displayResult('dashboardResult', data, 'Full Dashboard');
+    }
+
+    // Auto-fill token from localStorage if available
+    window.addEventListener('DOMContentLoaded', () => {
+      const localToken = localStorage.getItem('token');
+      if (localToken) {
+        document.getElementById('tokenInput').value = localToken;
+      }
+    });
+  </script>
+</body>
+</html>

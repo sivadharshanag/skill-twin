@@ -292,7 +292,7 @@ export interface SkillStats {
 }
 
 // Helper function for API calls
-async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
+export async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, options);
 
   if (!response.ok) {
@@ -1715,3 +1715,90 @@ export const aiContextApi = {
       body: JSON.stringify({ question, context }),
     }),
 };
+
+// Regulation Engine API
+export const regulationApi = {
+  // Check practice mode eligibility
+  checkPracticeEligibility: (mode: string, skillName?: string) =>
+    apiCall<{
+      success: boolean;
+      mode: string;
+      allowed: boolean;
+      reason?: string;
+      message?: string;
+      requirements?: any;
+      actionable?: string;
+      robotMessage?: string;
+    }>(`/regulation/practice-eligibility/${mode}${skillName ? `?skillName=${encodeURIComponent(skillName)}` : ''}`),
+
+  // Check roadmap progression
+  checkRoadmapProgression: (weekNumber: number) =>
+    apiCall<{
+      success: boolean;
+      weekNumber: number;
+      allowed: boolean;
+      reason?: string;
+      message?: string;
+      requirements?: any;
+      actionable?: string;
+      robotMessage?: string;
+    }>(`/regulation/roadmap-progression/${weekNumber}`),
+
+  // Get adaptive difficulty recommendation
+  adaptDifficulty: (skillName: string, currentDifficulty?: string) =>
+    apiCall<{
+      success: boolean;
+      skillName: string;
+      difficulty: string;
+      reason: string;
+      message?: string;
+      warmUpRequired?: boolean;
+      robotMessage?: string;
+    }>('/regulation/adapt-difficulty', {
+      method: 'POST',
+      body: JSON.stringify({ skillName, currentDifficulty }),
+    }),
+
+  // Check feature access
+  checkFeatureAccess: (featureName: string) =>
+    apiCall<{
+      success: boolean;
+      feature: string;
+      allowed: boolean;
+      reason?: string;
+      message?: string;
+      requirements?: any;
+      robotMessage?: string;
+    }>(`/regulation/feature-access/${featureName}`),
+
+  // Get intervention message
+  getInterventionMessage: (context?: string) =>
+    apiCall<{
+      success: boolean;
+      priority: 'high' | 'medium' | 'low';
+      type: string;
+      message: string;
+      action?: string;
+      robotMessage?: string;
+      skills?: string[];
+    }>(`/regulation/intervention-message${context ? `?context=${context}` : ''}`),
+
+  // Get regulation dashboard status
+  getDashboard: () =>
+    apiCall<{
+      success: boolean;
+      regulation: {
+        timedPractice: { available: boolean; reason?: string; message?: string };
+        interviewSimulation: { available: boolean; reason?: string; message?: string };
+        internshipApplications: { available: boolean; reason?: string; message?: string };
+        intervention: {
+          priority: string;
+          type: string;
+          message: string;
+          robotMessage?: string;
+        };
+        timestamp: string;
+      };
+    }>('/regulation/dashboard'),
+};
+

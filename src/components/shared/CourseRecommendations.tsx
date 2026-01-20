@@ -129,7 +129,7 @@ export function CourseRecommendations({
             variant="outline" 
             size="sm" 
             className="mt-3"
-            onClick={() => navigate('/learn')}
+            onClick={() => navigate('/courses')}
           >
             Browse All Courses
             <ChevronRight className="w-4 h-4 ml-1" />
@@ -158,7 +158,7 @@ export function CourseRecommendations({
           <Button 
             variant="ghost" 
             size="sm"
-            onClick={() => navigate('/learn')}
+            onClick={() => navigate('/courses')}
           >
             View All
             <ChevronRight className="w-4 h-4 ml-1" />

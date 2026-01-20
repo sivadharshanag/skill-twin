@@ -92,6 +92,8 @@ export default function CognitivePractice() {
   const [phase, setPhase] = useState<SessionPhase>('select');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [selectedProblem, setSelectedProblem] = useState<Problem | null>(null);
+  const [timerMode, setTimerMode] = useState<boolean>(false);
+  const [timerDuration, setTimerDuration] = useState<number>(30); // minutes
   
   // Problem selection
   const [problems, setProblems] = useState<Problem[]>([]);
@@ -101,10 +103,6 @@ export default function CognitivePractice() {
   // Thought capture
   const [explanation, setExplanation] = useState('');
   const [approachType, setApproachType] = useState<ThoughtCapture['approachType']>('iterative');
-  const [plannedSteps, setPlannedSteps] = useState<string[]>(['']);
-  const [expectedTimeComplexity, setExpectedTimeComplexity] = useState('');
-  const [expectedSpaceComplexity, setExpectedSpaceComplexity] = useState('');
-  const [identifiedEdgeCases, setIdentifiedEdgeCases] = useState<string[]>(['']);
   const [thinkingStartTime, setThinkingStartTime] = useState<number>(0);
   
   // Code implementation
@@ -149,7 +147,7 @@ export default function CognitivePractice() {
         if (autoSaveRef.current) clearInterval(autoSaveRef.current);
       };
     }
-  }, [phase, explanation, code, plannedSteps, identifiedEdgeCases]);
+  }, [phase, explanation, code]);
 
   // ===== DETECT MAJOR REWRITES =====
   useEffect(() => {
@@ -183,12 +181,10 @@ export default function CognitivePractice() {
         selectedProblem,
         explanation,
         approachType,
-        plannedSteps,
-        expectedTimeComplexity,
-        expectedSpaceComplexity,
-        identifiedEdgeCases,
         code,
         language,
+        timerMode,
+        timerDuration,
         timestamp: Date.now()
       };
       localStorage.setItem('cognitive_session_draft', JSON.stringify(data));
@@ -213,14 +209,12 @@ export default function CognitivePractice() {
                 setPhase(data.phase);
                 setSessionId(data.sessionId);
                 setSelectedProblem(data.selectedProblem);
-                setExplanation(data.explanation);
-                setApproachType(data.approachType);
-                setPlannedSteps(data.plannedSteps);
-                setExpectedTimeComplexity(data.expectedTimeComplexity);
-                setExpectedSpaceComplexity(data.expectedSpaceComplexity);
-                setIdentifiedEdgeCases(data.identifiedEdgeCases);
-                setCode(data.code);
-                setLanguage(data.language);
+                setExplanation(data.explanation || '');
+                setApproachType(data.approachType || 'iterative');
+                setCode(data.code || '');
+                setLanguage(data.language || 'javascript');
+                setTimerMode(data.timerMode || false);
+                setTimerDuration(data.timerDuration || 30);
                 toast({ title: "Draft restored!" });
               }}>
                 Restore
@@ -279,21 +273,11 @@ export default function CognitivePractice() {
   const submitThought = async () => {
     if (!sessionId) return;
     
-    // Validation
+    // Validation - only check explanation now
     if (!explanation.trim()) {
       toast({
         title: "Missing Information",
         description: "Please explain your approach before continuing.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    const validSteps = plannedSteps.filter(s => s.trim());
-    if (validSteps.length === 0) {
-      toast({
-        title: "Missing Steps",
-        description: "Please add at least one planned step.",
         variant: "destructive"
       });
       return;
@@ -305,13 +289,7 @@ export default function CognitivePractice() {
       const thoughtData: ThoughtCapture = {
         explanation: explanation.trim(),
         approachType,
-        plannedSteps: validSteps.map((step, i) => ({ 
-          stepNumber: i + 1, 
-          description: step.trim() 
-        })),
-        expectedTimeComplexity: expectedTimeComplexity || undefined,
-        expectedSpaceComplexity: expectedSpaceComplexity || undefined,
-        identifiedEdgeCases: identifiedEdgeCases.filter(ec => ec.trim()),
+        plannedSteps: [], // No longer required
         thinkingDuration,
         captureMethod: 'text'
       };
@@ -331,6 +309,39 @@ export default function CognitivePractice() {
       toast({
         title: "Error",
         description: "Failed to submit thought. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Skip Think phase - for advanced users who want to jump straight to coding
+  const skipThink = async () => {
+    if (!sessionId) return;
+    
+    try {
+      const thoughtData: ThoughtCapture = {
+        explanation: "Skipped planning phase",
+        approachType: 'other',
+        plannedSteps: [],
+        thinkingDuration: 0,
+        captureMethod: 'text'
+      };
+      
+      await cognitiveApi.submitThought(sessionId, thoughtData);
+      setPhase('code');
+      setCodingStartTime(performance.now());
+      setPreviousCode(getCodeTemplate(language, selectedProblem?.title || ''));
+      setCode(getCodeTemplate(language, selectedProblem?.title || ''));
+      
+      toast({
+        title: "Skipped to Code",
+        description: "You won't get planning feedback, but your code will still be analyzed."
+      });
+    } catch (error) {
+      console.error('Failed to skip think:', error);
+      toast({
+        title: "Error",
+        description: "Failed to proceed. Please try again.",
         variant: "destructive"
       });
     }
@@ -401,36 +412,13 @@ export default function CognitivePractice() {
     setSelectedProblem(null);
     setExplanation('');
     setApproachType('iterative');
-    setPlannedSteps(['']);
-    setExpectedTimeComplexity('');
-    setExpectedSpaceComplexity('');
-    setIdentifiedEdgeCases(['']);
     setCode('');
     setEditorChanges(0);
     setMajorRewrites(0);
     setResults(null);
     setElapsedTime(0);
+    setTimerMode(false);
     localStorage.removeItem('cognitive_session_draft');
-  };
-
-  const addStep = () => {
-    setPlannedSteps([...plannedSteps, '']);
-  };
-
-  const removeStep = (index: number) => {
-    if (plannedSteps.length > 1) {
-      setPlannedSteps(plannedSteps.filter((_, i) => i !== index));
-    }
-  };
-
-  const addEdgeCase = () => {
-    setIdentifiedEdgeCases([...identifiedEdgeCases, '']);
-  };
-
-  const removeEdgeCase = (index: number) => {
-    if (identifiedEdgeCases.length > 1) {
-      setIdentifiedEdgeCases(identifiedEdgeCases.filter((_, i) => i !== index));
-    }
   };
 
   const formatTime = (seconds: number): string => {
@@ -490,6 +478,44 @@ export default function CognitivePractice() {
         {/* Phase: Select Problem */}
         {phase === 'select' && (
           <div className="space-y-6">
+            {/* Timer Mode Toggle */}
+            <div className="card-surface p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-amber-600" />
+                  <div>
+                    <h3 className="font-semibold">Interview Mode (Timed)</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Practice with a countdown timer - simulates interview pressure
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {timerMode && (
+                    <select
+                      value={timerDuration}
+                      onChange={(e) => setTimerDuration(Number(e.target.value))}
+                      className="p-2 rounded border bg-background focus:ring-2 focus:ring-primary text-sm"
+                    >
+                      <option value={15}>15 min</option>
+                      <option value={30}>30 min</option>
+                      <option value={45}>45 min</option>
+                      <option value={60}>60 min</option>
+                    </select>
+                  )}
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={timerMode}
+                      onChange={(e) => setTimerMode(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             {/* Filters */}
             <div className="flex gap-3">
               {CONSTANTS.DIFFICULTY_FILTERS.map(filter => (
@@ -569,12 +595,12 @@ export default function CognitivePractice() {
               )}
             </div>
 
-            {/* Thought capture form */}
+            {/* Thought capture form - SIMPLIFIED */}
             <div className="card-surface p-6 space-y-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2 text-primary">
                   <Brain className="w-5 h-5" />
-                  <h3 className="text-lg font-semibold">Capture Your Thought Process</h3>
+                  <h3 className="text-lg font-semibold">Plan Your Approach</h3>
                 </div>
                 <Button variant="outline" size="sm" onClick={saveToLocalStorage}>
                   <Save className="w-4 h-4 mr-2" />
@@ -582,7 +608,13 @@ export default function CognitivePractice() {
                 </Button>
               </div>
 
-              {/* Explanation */}
+              <div className="bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                <p className="text-sm text-blue-900 dark:text-blue-100">
+                  💡 <strong>Tip:</strong> Write how you'll solve this problem. This helps you think before coding and lets us check if you stick to your plan.
+                </p>
+              </div>
+
+              {/* Explanation - Main field */}
               <div>
                 <label className="block text-sm font-medium mb-2">
                   Explain your approach <span className="text-red-500">*</span>
@@ -590,9 +622,12 @@ export default function CognitivePractice() {
                 <textarea
                   value={explanation}
                   onChange={(e) => setExplanation(e.target.value)}
-                  className="w-full min-h-[120px] p-3 rounded border bg-background resize-y focus:ring-2 focus:ring-primary"
-                  placeholder="Describe how you plan to solve this problem. What's your overall strategy?"
+                  className="w-full min-h-[150px] p-3 rounded border bg-background resize-y focus:ring-2 focus:ring-primary"
+                  placeholder="Describe your solution strategy. For example:&#10;&#10;- What algorithm will you use?&#10;- What data structures do you need?&#10;- What are the main steps?&#10;- Any edge cases to handle?"
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Be specific - this will be compared to your actual code
+                </p>
               </div>
 
               {/* Approach type */}
@@ -609,103 +644,17 @@ export default function CognitivePractice() {
                 </select>
               </div>
 
-              {/* Planned steps */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Planned Steps <span className="text-red-500">*</span></label>
-                {plannedSteps.map((step, i) => (
-                  <div key={i} className="flex gap-2 mb-2">
-                    <span className="text-sm text-muted-foreground pt-2 w-8">{i + 1}.</span>
-                    <Input
-                      value={step}
-                      onChange={(e) => {
-                        const newSteps = [...plannedSteps];
-                        newSteps[i] = e.target.value;
-                        setPlannedSteps(newSteps);
-                      }}
-                      placeholder="Describe this step"
-                      className="flex-1"
-                    />
-                    {plannedSteps.length > 1 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeStep(i)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
-                    {i === plannedSteps.length - 1 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={addStep}
-                      >
-                        +
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Complexity analysis */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Expected Time Complexity</label>
-                  <Input
-                    value={expectedTimeComplexity}
-                    onChange={(e) => setExpectedTimeComplexity(e.target.value)}
-                    placeholder="e.g., O(n), O(n log n)"
-                  />
+              <div className="flex justify-between gap-3 pt-4 border-t">
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={resetSession}>Cancel</Button>
+                  <Button 
+                    variant="ghost" 
+                    onClick={skipThink}
+                    className="text-muted-foreground"
+                  >
+                    Skip Planning (Advanced)
+                  </Button>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Expected Space Complexity</label>
-                  <Input
-                    value={expectedSpaceComplexity}
-                    onChange={(e) => setExpectedSpaceComplexity(e.target.value)}
-                    placeholder="e.g., O(1), O(n)"
-                  />
-                </div>
-              </div>
-
-              {/* Edge cases */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Identified Edge Cases</label>
-                {identifiedEdgeCases.map((edgeCase, i) => (
-                  <div key={i} className="flex gap-2 mb-2">
-                    <Input
-                      value={edgeCase}
-                      onChange={(e) => {
-                        const newCases = [...identifiedEdgeCases];
-                        newCases[i] = e.target.value;
-                        setIdentifiedEdgeCases(newCases);
-                      }}
-                      placeholder="Describe an edge case"
-                      className="flex-1"
-                    />
-                    {identifiedEdgeCases.length > 1 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeEdgeCase(i)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
-                    {i === identifiedEdgeCases.length - 1 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={addEdgeCase}
-                      >
-                        +
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button variant="outline" onClick={resetSession}>Cancel</Button>
                 <Button onClick={submitThought} className="gap-2">
                   Continue to Code
                   <ArrowRight className="w-4 h-4" />
@@ -718,6 +667,37 @@ export default function CognitivePractice() {
         {/* Phase: Code Implementation */}
         {phase === 'code' && selectedProblem && (
           <div className="max-w-6xl mx-auto space-y-6">
+            {/* Timer Mode Warning */}
+            {timerMode && (
+              <div className={`card-surface p-4 border-2 ${
+                elapsedTime > timerDuration * 60 * 0.8 
+                  ? 'border-red-500 bg-red-50 dark:bg-red-950/20' 
+                  : 'border-amber-500 bg-amber-50 dark:bg-amber-950/20'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Clock className={`w-5 h-5 ${
+                      elapsedTime > timerDuration * 60 * 0.8 
+                        ? 'text-red-600 dark:text-red-400' 
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`} />
+                    <div>
+                      <h3 className="font-semibold">Interview Mode Active</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {elapsedTime > timerDuration * 60 
+                          ? `⚠️ Time's up! Submit when ready.` 
+                          : `Time remaining: ${formatTime(timerDuration * 60 - elapsedTime)}`
+                        }
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold">
+                    {formatTime(elapsedTime)}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Problem reference */}
             <div className="card-surface p-4">
               <h3 className="font-semibold">{selectedProblem.title}</h3>

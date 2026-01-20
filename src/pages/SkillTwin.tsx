@@ -16,7 +16,7 @@ import { aiApi } from "@/lib/api";
 import RobotAvatar3D from "@/components/cognitive/RobotAvatar3D";
 import CognitiveStatusCard from "@/components/cognitive/CognitiveStatusCard";
 import InsightFeed from "@/components/cognitive/InsightFeed";
-import ActionZone from "@/components/cognitive/ActionZone";
+
 
 import { 
   Brain, 
@@ -488,8 +488,7 @@ const SkillTwin = () => {
               )}
             </div>
 
-            {/* Action Zone */}
-            <ActionZone />
+
           </>
         )}
 
@@ -693,236 +692,6 @@ const SkillTwin = () => {
           </div>
         )}
 
-        {/* Filtering and Sorting Controls */}
-        <div className="card-surface p-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <Filter className="w-4 h-4 text-muted-foreground" />
-                <label className="text-sm font-medium text-foreground">Filter by Status</label>
-              </div>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Skills ({skills.length})</SelectItem>
-                  <SelectItem value="strong">Strong ({strongSkills.length})</SelectItem>
-                  <SelectItem value="developing">Developing ({developingSkills.length})</SelectItem>
-                  <SelectItem value="weak">Needs Work ({weakSkills.length})</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
-                <label className="text-sm font-medium text-foreground">Sort by</label>
-              </div>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="status">Status (Weak → Strong)</SelectItem>
-                  <SelectItem value="mastery">Mastery (High → Low)</SelectItem>
-                  <SelectItem value="lastPracticed">Recently Practiced</SelectItem>
-                  <SelectItem value="decayRisk">Decay Risk (High → Low)</SelectItem>
-                  <SelectItem value="name">Name (A → Z)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          {filterStatus !== "all" && (
-            <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-              <span>Showing {displayedSkills.length} of {activeSkills.length} active skills</span>
-              <Button variant="ghost" size="sm" onClick={() => setFilterStatus("all")}>
-                Clear filter
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Active Skills Grid - Full Cards with All Metrics */}
-        {displayedSkills.length > 0 && (
-          <>
-            <div className="flex items-center gap-3">
-              <h2 className="font-display text-lg font-semibold text-foreground">
-                Active Skills
-              </h2>
-              <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
-              <span className="text-sm text-muted-foreground">
-                {showAllActiveSkills ? `${displayedSkills.length} skills` : `Top ${displayedSkills.length} skills`}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {displayedSkills.map((skill) => (
-            <div 
-              key={skill._id || skill.id || skill.name} 
-              onClick={() => openSkillDetails(skill)}
-              className={cn(
-                "metric-card transition-all duration-500 cursor-pointer hover:border-primary/50",
-                recentlyPracticed.has(skill._id || skill.id || '') && "ring-2 ring-ready ring-offset-2 ring-offset-background"
-              )}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <h3 className="text-lg font-semibold text-foreground">{skill.name}</h3>
-                  {recentlyPracticed.has(skill._id || skill.id || '') && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-ready/20 text-ready animate-fade-in">
-                      +Improved!
-                    </span>
-                  )}
-                  {(() => {
-                    const decay = getDecayInfo(skill._id || skill.id, decayingSkills);
-                    if (decay?.isDecaying) {
-                      return (
-                        <span className={cn(
-                          "flex items-center gap-1 text-xs px-2 py-0.5 rounded-full animate-pulse",
-                          decay.severity === 'high' ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-500"
-                        )}>
-                          <Flame className="w-3 h-3" />
-                          {decay.daysSincePractice}d
-                        </span>
-                      );
-                    }
-                  })()}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={cn(
-                    "text-sm font-medium capitalize px-2 py-0.5 rounded-full",
-                    skill.status === "strong" && "bg-ready/15 text-ready",
-                    skill.status === "developing" && "bg-caution/15 text-caution",
-                    skill.status === "weak" && "bg-warning/15 text-warning"
-                  )}>
-                    {skill.status}
-                  </span>
-                </div>
-              </div>
-              
-              {/* Last Practiced Timestamp */}
-              <div className="mb-4">
-                <p className={cn(
-                  "text-xs",
-                  isDecayRisk(skill.lastPracticed) ? "text-warning" : "text-muted-foreground"
-                )}>
-                  {formatLastPracticed(skill.lastPracticed)}
-                  {isDecayRisk(skill.lastPracticed) && (
-                    <span className="ml-2 inline-flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" />
-                      Decay risk increasing
-                    </span>
-                  )}
-                </p>
-              </div>
-              
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-2">
-                      <TrendingUp className="w-3 h-3" /> Mastery
-                    </span>
-                    <span className={cn(
-                      "font-medium transition-all duration-300",
-                      recentlyPracticed.has(skill.id) ? "text-ready scale-110" : "text-foreground"
-                    )}>
-                      {skill.mastery.toFixed(1)}%
-                    </span>
-                  </div>
-                  <ProgressBar value={skill.mastery} variant={getProgressVariant(skill.mastery)} size="sm" />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-2">
-                      <Shield className="w-3 h-3" /> Stability
-                    </span>
-                    <span className={cn(
-                      "font-medium transition-all duration-300",
-                      recentlyPracticed.has(skill.id) ? "text-ready scale-110" : "text-foreground"
-                    )}>
-                      {skill.stability.toFixed(1)}%
-                    </span>
-                  </div>
-                  <ProgressBar value={skill.stability} variant={getProgressVariant(skill.stability)} size="sm" />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-2">
-                      <Sparkles className="w-3 h-3" /> Confidence
-                    </span>
-                    <span className={cn(
-                      "font-medium transition-all duration-300",
-                      recentlyPracticed.has(skill.id) ? "text-ready scale-110" : "text-foreground"
-                    )}>
-                      {skill.confidence.toFixed(1)}%
-                    </span>
-                  </div>
-                  <ProgressBar value={skill.confidence} variant={getProgressVariant(skill.confidence)} size="sm" />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground flex items-center gap-2">
-                      <Clock className="w-3 h-3" /> Retention
-                    </span>
-                    <span className={cn(
-                      "font-medium transition-all duration-300",
-                      recentlyPracticed.has(skill.id) ? "text-ready scale-110" : "text-foreground"
-                    )}>
-                      {skill.retention.toFixed(1)}%
-                    </span>
-                  </div>
-                  <ProgressBar value={skill.retention} variant={getProgressVariant(skill.retention)} size="sm" />
-                </div>
-
-                {/* Practice button */}
-                <Button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePractice(skill.name);
-                  }}
-                  variant={skill.status === "weak" ? "default" : "outline"}
-                  className={cn(
-                    "w-full mt-2",
-                    skill.status === "weak" && "bg-warning hover:bg-warning/90",
-                    skill.status === "developing" && "border-caution/50 hover:bg-caution/10"
-                  )}
-                >
-                  <Play className="w-4 h-4 mr-2" />
-                  Practice Now
-                  <ChevronRight className="w-4 h-4 ml-auto" />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-        
-        {/* Show All / Show Less Toggle */}
-        {activeSkills.length > 6 && (
-          <div className="flex justify-center mt-4">
-            <Button 
-              variant="outline" 
-              onClick={() => setShowAllActiveSkills(!showAllActiveSkills)}
-              className="gap-2"
-            >
-              {showAllActiveSkills ? (
-                <>
-                  <ChevronRight className="w-4 h-4 rotate-90" />
-                  Show Less
-                </>
-              ) : (
-                <>
-                  <ChevronRight className="w-4 h-4 -rotate-90" />
-                  Show All {activeSkills.length} Skills
-                </>
-              )}
-            </Button>
-          </div>
-        )}
-          </>
-        )}
-
         {/* Not Started Skills - Collapsed Minimal Cards */}
         {notStartedSkills.length > 0 && (
           <>
@@ -964,29 +733,25 @@ const SkillTwin = () => {
         {/* Summary Stats */}
         <div className="card-surface p-6">
           <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-caution" />
-            Twin Summary
+            <Brain className="w-5 h-5 text-primary" />
+            Cognitive Twin Summary
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-            <div className="text-center p-4 rounded-xl bg-ready/10 border border-ready/20">
-              <p className="text-3xl font-bold text-ready">{strongSkills.length}</p>
-              <p className="text-sm text-muted-foreground">Strong Skills</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="text-center p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
+              <p className="text-3xl font-bold text-blue-600">{avgConfidence}%</p>
+              <p className="text-sm text-muted-foreground">Planning Clarity</p>
             </div>
-            <div className="text-center p-4 rounded-xl bg-caution/10 border border-caution/20">
-              <p className="text-3xl font-bold text-caution">{developingSkills.length}</p>
-              <p className="text-sm text-muted-foreground">Developing</p>
+            <div className="text-center p-4 rounded-xl bg-green-500/10 border border-green-500/20">
+              <p className="text-3xl font-bold text-green-600">{Math.round((avgConfidence + avgRetention) / 2)}%</p>
+              <p className="text-sm text-muted-foreground">Problem Solving</p>
             </div>
-            <div className="text-center p-4 rounded-xl bg-warning/10 border border-warning/20">
-              <p className="text-3xl font-bold text-warning">{weakSkills.length}</p>
-              <p className="text-sm text-muted-foreground">Needs Work</p>
+            <div className="text-center p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+              <p className="text-3xl font-bold text-purple-600">{avgRetention}%</p>
+              <p className="text-sm text-muted-foreground">Consistency</p>
             </div>
-            <div className="text-center p-4 rounded-xl bg-primary/10 border border-primary/20">
-              <p className="text-3xl font-bold text-primary">{avgConfidence}%</p>
-              <p className="text-sm text-muted-foreground">Avg. Confidence</p>
-            </div>
-            <div className="text-center p-4 rounded-xl bg-muted/50 border border-border">
-              <p className="text-3xl font-bold text-foreground">{avgRetention}%</p>
-              <p className="text-sm text-muted-foreground">Avg. Retention</p>
+            <div className="text-center p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <p className="text-3xl font-bold text-amber-600">{Math.round((avgConfidence * 0.3 + avgRetention * 0.4 + readinessScore * 0.3))}%</p>
+              <p className="text-sm text-muted-foreground">Pressure Handling</p>
             </div>
           </div>
           

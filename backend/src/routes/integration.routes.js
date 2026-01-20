@@ -251,8 +251,18 @@ router.post('/github/sync', authenticate, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select('+githubToken');
     
+    if (!user) {
+      return res.status(404).json({ 
+        success: false,
+        error: 'User not found' 
+      });
+    }
+    
     if (!user.githubVerified || !user.githubToken) {
-      return res.status(400).json({ error: 'GitHub account not connected' });
+      return res.status(400).json({ 
+        success: false,
+        error: 'GitHub account not connected. Please connect your GitHub account first.' 
+      });
     }
     
     // Fetch updated data
@@ -296,13 +306,33 @@ router.post('/github/sync', authenticate, async (req, res) => {
     });
     
     res.json({
+      success: true,
       message: 'GitHub data synced successfully',
       contributions: contributions.totalContributions,
       currentStreak: contributions.currentStreak,
     });
   } catch (error) {
     console.error('Error syncing GitHub:', error);
-    res.status(500).json({ error: 'Failed to sync GitHub data' });
+    
+    // Handle specific GitHub API errors
+    if (error.response?.status === 401) {
+      return res.status(400).json({ 
+        success: false,
+        error: 'GitHub authentication expired. Please reconnect your GitHub account.' 
+      });
+    }
+    
+    if (error.response?.status === 404) {
+      return res.status(400).json({ 
+        success: false,
+        error: 'GitHub user not found. Please check your username and reconnect.' 
+      });
+    }
+    
+    res.status(500).json({ 
+      success: false,
+      error: error.message || 'Failed to sync GitHub data. Please try again later.' 
+    });
   }
 });
 

@@ -107,8 +107,6 @@ router.get('/recommendations', auth, async (req, res) => {
     // Normalize role for matching (handle spaces, hyphens, case)
     const normalizedRole = targetRole.toLowerCase().replace(/[\s_]+/g, '-').trim();
     
-    console.log(`📊 Course recommendations for role: "${targetRole}" → normalized: "${normalizedRole}"`);
-    
     // Map roles to preferred course categories
     const roleToCategories = {
       'data-analyst': ['data-science', 'business', 'ai-ml'],
@@ -128,16 +126,10 @@ router.get('/recommendations', auth, async (req, res) => {
     
     const preferredCategories = roleToCategories[normalizedRole] || ['coding', 'tech'];
     
-    console.log(`📚 Preferred categories for ${normalizedRole}:`, preferredCategories);
-    
     // Check if roadmap targetRole differs from user's onboarding targetRole
     const roadmapRole = (roadmap?.targetRole || '').toLowerCase().replace(/[\s_]+/g, '-').trim();
     const userRole = (user?.onboarding?.targetRole || '').toLowerCase().replace(/[\s_]+/g, '-').trim();
     const rolesMismatch = roadmapRole && userRole && roadmapRole !== userRole;
-    
-    if (rolesMismatch) {
-      console.log(`⚠️ Role mismatch detected: Roadmap has "${roadmapRole}" but user wants "${userRole}"`);
-    }
     
     // Find matching courses
     const allCourses = await Course.find({
@@ -298,9 +290,6 @@ router.get('/:slug', optionalAuth, async (req, res) => {
         userId: req.user.userId,
         courseId: course._id
       });
-      console.log('User authenticated, enrollment:', enrollment ? enrollment._id : 'none');
-    } else {
-      console.log('No user authentication');
     }
     
     res.json({
@@ -384,9 +373,6 @@ router.post('/:slug/enroll', auth, async (req, res) => {
   try {
     const { startWeek, acceptWarning, weeklyHoursCommitted } = req.body;
     
-    console.log('Enroll request body:', req.body);
-    console.log('Course slug:', req.params.slug);
-    
     const course = await Course.findOne({ slug: req.params.slug });
     
     if (!course) {
@@ -399,10 +385,7 @@ router.post('/:slug/enroll', auth, async (req, res) => {
       courseId: course._id
     });
     
-    console.log('Existing enrollment:', existingEnrollment);
-    
     if (existingEnrollment) {
-      console.log('User already enrolled - returning 400');
       return res.status(400).json({
         success: false,
         message: 'Already enrolled in this course'
@@ -500,8 +483,6 @@ router.post('/:slug/enroll', auth, async (req, res) => {
       
       roadmap.totalWeeks = roadmap.weeks.length;
       await roadmap.save();
-      
-      console.log(`✅ Intelligently merged ${newTasks.length} course modules into roadmap`);
     } else {
       // Create new roadmap if user doesn't have one
       const newRoadmap = new Roadmap({
@@ -524,7 +505,6 @@ router.post('/:slug/enroll', auth, async (req, res) => {
       });
       
       await newRoadmap.save();
-      console.log('Created new roadmap with course modules');
     }
     
     res.json({

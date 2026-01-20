@@ -1,5 +1,7 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Bot, Clock, AlertCircle, CheckCircle, Lightbulb } from 'lucide-react';
+import { Bot, Clock, AlertCircle, CheckCircle, Lightbulb, RefreshCw } from 'lucide-react';
+import { apiCall } from '@/lib/api';
 
 export interface Insight {
   id: string;
@@ -10,6 +12,8 @@ export interface Insight {
 
 interface InsightFeedProps {
   insights?: Insight[];
+  autoRefresh?: boolean;
+  refreshInterval?: number; // in milliseconds
 }
 
 const defaultInsights: Insight[] = [
@@ -72,7 +76,54 @@ const typeConfig = {
   },
 };
 
-export default function InsightFeed({ insights = defaultInsights }: InsightFeedProps) {
+export default function InsightFeed({ 
+  insights: propInsights, 
+  autoRefresh = true,
+  refreshInterval = 60000 // 1 minute default
+}: InsightFeedProps) {
+  const [insights, setInsights] = useState<Insight[]>(propInsights || []);
+  const [loading, setLoading] = useState(!propInsights);
+  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+
+  // Fetch dynamic insights from backend
+  const fetchInsights = async () => {
+    try {
+      setLoading(true);
+      const response = await apiCall<{ insights: Insight[]; generatedAt: string }>('/cognitive/insights');
+      if (response.insights) {
+        setInsights(response.insights);
+        setLastRefresh(new Date());
+      }
+    } catch (error) {
+      console.error('Failed to fetch cognitive insights:', error);
+      // Keep existing insights on error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Initial fetch on mount (if no prop insights provided)
+  useEffect(() => {
+    if (!propInsights) {
+      fetchInsights();
+    }
+  }, [propInsights]);
+
+  // Auto-refresh if enabled
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const interval = setInterval(() => {
+      fetchInsights();
+    }, refreshInterval);
+
+    return () => clearInterval(interval);
+  }, [autoRefresh, refreshInterval]);
+
+  const handleManualRefresh = () => {
+    fetchInsights();
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -84,47 +135,67 @@ export default function InsightFeed({ insights = defaultInsights }: InsightFeedP
         <div className="p-2 rounded-lg bg-primary/10">
           <Bot className="w-5 h-5 text-primary" />
         </div>
-        <div>
+        <div className="flex-1">
           <h2 className="font-display text-lg font-semibold text-foreground">
             Twin Insights
           </h2>
           <p className="text-xs text-muted-foreground">
-            Your cognitive twin's observations
+            Real-time cognitive observations
           </p>
         </div>
+        <button
+          onClick={handleManualRefresh}
+          disabled={loading}
+          className="p-2 rounded-lg hover:bg-muted/50 transition-colors disabled:opacity-50"
+          title="Refresh insights"
+        >
+          <RefreshCw className={`w-4 h-4 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
-      <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 scrollbar-thin">
-        {insights.map((insight, index) => {
-          const config = typeConfig[insight.type];
-          const Icon = config.icon;
+      {loading && insights.length === 0 ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <RefreshCw className="w-4 h-4 animate-spin" />
+            <span className="text-sm">Analyzing your cognitive patterns...</span>
+          </div>
+        </div>
+      ) : insights.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <Bot className="w-12 h-12 text-muted-foreground/50 mb-3" />
+          <p className="text-sm text-muted-foreground">
+            No insights yet. Complete some cognitive practice sessions to receive personalized observations!
+          </p>
+        </div>
+      ) : (
+        <>
+          {insights.map((insight, index) => {
+            const config = typeConfig[insight.type];
+            const Icon = config.icon;
 
-          return (
-            <motion.div
-              key={insight.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4, delay: 0.5 + index * 0.1 }}
-              className={`relative pl-4 border-l-2 ${config.border} py-3`}
+            return (
+              <motion.div
+                key={insight.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.4, delay: 0.5 + index * 0.1 }}
+                className={`relative pl-4 border-l-2 ${config.border} py-3`}
             >
               <div className="flex items-start gap-3">
                 <div className={`p-1.5 rounded-md ${config.bg} shrink-0`}>
                   <Icon className={`w-4 h-4 ${config.color}`} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-foreground/90 leading-relaxed mb-2">
+                  <p className="text-sm text-foreground/90 leading-relaxed">
                     {insight.message}
                   </p>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Clock className="w-3 h-3" />
-                    <span>{insight.timestamp}</span>
-                  </div>
                 </div>
               </div>
             </motion.div>
           );
         })}
-      </div>
+        </>
+      )}
     </motion.div>
   );
 }

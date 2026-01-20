@@ -72,6 +72,41 @@ router.post('/complete-task/:userId/:weekNumber/:taskId', async (req, res) => {
     
     await roadmap.save();
     
+    // Extract duration from task (e.g., "2h" -> 120 minutes)
+    const durationMatch = task.duration?.match(/(\d+(\.\d+)?)/);
+    const durationHours = durationMatch ? parseFloat(durationMatch[1]) : 1;
+    const durationMinutes = Math.round(durationHours * 60);
+    
+    // Find or create skill for this task
+    let skill = null;
+    if (task.skillName) {
+      skill = await Skill.findOne({ 
+        userId: req.params.userId, 
+        name: task.skillName 
+      });
+      
+      if (!skill) {
+        // Create skill if it doesn't exist
+        skill = await Skill.create({
+          userId: req.params.userId,
+          name: task.skillName,
+          category: 'technical',
+          mastery: 0
+        });
+      }
+    }
+    
+    // Log activity with duration and skillId so it counts toward progress
+    await Activity.create({
+      userId: req.params.userId,
+      type: 'task_completed',
+      action: task.title,
+      details: { taskId: task._id, weekNumber: week.number },
+      impact: `Week ${week.number} progress`,
+      duration: durationMinutes,
+      skillId: skill?._id
+    });
+    
     // Sync with course enrollment if this is a course task
     if (task.title.includes(' - ')) {
       try {
@@ -110,15 +145,6 @@ router.post('/complete-task/:userId/:weekNumber/:taskId', async (req, res) => {
         // Don't fail the request if course sync fails
       }
     }
-    
-    // Log activity
-    await Activity.create({
-      userId: req.params.userId,
-      type: 'task_completed',
-      action: task.title,
-      details: { taskId: task._id },
-      impact: `Week ${week.number} progress: ${week.progress}%`
-    });
     
     res.json({ roadmap, completedTask: task });
   } catch (error) {

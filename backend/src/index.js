@@ -31,6 +31,8 @@ import placementRoutes from './routes/placement.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import aiContextRoutes from './routes/aiContext.routes.js';
 import notesRoutes from './routes/notes.routes.js';
+import resumeTemplatesRoutes from './routes/resumeTemplates.routes.js';
+import regulationRoutes from './routes/regulation.routes.js';
 import { startAllEmailJobs } from './jobs/emailScheduler.js';
 import { startSkillDecayJob } from './jobs/skillDecay.js';
 
@@ -131,6 +133,8 @@ app.use('/api/placement', placementRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/ai-context', aiContextRoutes);
 app.use('/api/notes', notesRoutes);
+app.use('/api/resume-templates', resumeTemplatesRoutes);
+app.use('/api/regulation', regulationRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

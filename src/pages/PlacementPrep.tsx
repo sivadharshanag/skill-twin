@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/shared/ProgressBar';
-import DSAPlayground from '@/pages/DSAPlayground';
+import DSAPlayground from '@/pages/DSAPlaygroundNew';
 import AptitudePlayground from '@/pages/AptitudePlayground';
 import { AptitudeTraining } from '@/components/shared/AptitudeTraining';
 import { TopicQuizGenerator } from '@/components/shared/TopicQuizGenerator';
@@ -23,7 +23,8 @@ import {
   Zap,
   TrendingUp,
   FileText,
-  Users
+  Users,
+  Award
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { placementPrepApi } from '@/lib/api';
@@ -507,6 +508,60 @@ export default function PlacementPrep() {
           </div>
           <div className="text-xs text-center p-2 rounded-md bg-muted/50">
             <span className="font-semibold text-foreground">OOP Concepts</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Resume Templates Section */}
+      <div className="card-surface p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 flex items-center justify-center">
+            <FileText className="w-7 h-7 text-blue-500" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Resume Templates</h2>
+            <p className="text-sm text-muted-foreground">ATS-optimized, professionally designed resume templates</p>
+          </div>
+        </div>
+
+        <button
+          onClick={() => navigate('/resume-templates')}
+          className="w-full card-surface border-2 border-dashed border-blue-500/40 bg-gradient-to-r from-blue-500/5 to-blue-500/10 p-5 rounded-xl hover:border-blue-500 transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
+                <Award className="w-6 h-6 text-blue-500" />
+              </div>
+              <div className="text-left">
+                <h3 className="text-lg font-semibold text-foreground group-hover:text-blue-500 transition-colors flex items-center gap-2">
+                  Browse Template Library
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-500 font-medium">Official</span>
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Download editable DOCX templates • SDE, Data Science & more
+                </p>
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center gap-2 shrink-0">
+              Browse
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </div>
+        </button>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">✅ ATS Optimized</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">📝 Editable</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">🎯 Role-Specific</span>
+          </div>
+          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
+            <span className="font-semibold text-foreground">⭐ Professional</span>
           </div>
         </div>
       </div>
