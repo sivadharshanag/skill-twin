@@ -1,7 +1,10 @@
 import express from 'express';
 import Application from '../models/Application.model.js';
 import Job from '../models/Job.model.js';
+import User from '../models/User.model.js';
 import geminiService from '../services/gemini.service.js';
+import applicationNotificationService from '../services/applicationNotification.service.js';
+import enhancedScoringService from '../services/enhancedScoring.service.js';
 import { validate, createApplicationSchema } from '../middleware/validation.js';
 
 const router = express.Router();
@@ -9,10 +12,21 @@ const router = express.Router();
 // Apply for a job (student)
 router.post('/apply', async (req, res) => {
   try {
-    const { applicantId, jobId, coverLetter, applicantProfile } = req.body;
+    const { applicantId, jobId, coverLetter, applicantProfile, studentId, applicantName, applicantEmail } = req.body;
+    
+    // Use studentId if applicantId is not provided (for backwards compatibility)
+    const finalApplicantId = applicantId || studentId;
+
+    if (!finalApplicantId || !jobId) {
+      return res.status(400).json({ error: 'applicantId and jobId are required' });
+    }
     
     // Check if already applied
-    const existingApplication = await Application.findOne({ applicantId, jobId });
+    const existingApplication = await Application.findOne({
+      applicantId: finalApplicantId,
+      jobId: jobId
+    });
+    
     if (existingApplication) {
       return res.status(400).json({ error: 'Already applied to this job' });
     }
@@ -27,39 +41,80 @@ router.post('/apply', async (req, res) => {
       return res.status(400).json({ error: 'Job is no longer accepting applications' });
     }
 
-    // Calculate AI score based on skill match (simplified)
+    // Get candidate user data for enhanced scoring
+    const candidate = await User.findById(finalApplicantId);
+
+    // Calculate enhanced AI score with GitHub and LeetCode analysis
     let aiInsights = {
       skillMatch: 0,
       overallScore: 0,
+      githubScore: 0,
+      leetcodeScore: 0,
       strengths: [],
       gaps: [],
       recommendation: 'review',
       confidence: 50
     };
 
-    if (applicantProfile?.skills && job.requiredSkills.length > 0) {
-      const applicantSkills = applicantProfile.skills.map(s => s.toLowerCase());
-      const requiredSkills = job.requiredSkills.map(s => s.toLowerCase());
-      
-      const matchedSkills = requiredSkills.filter(req => 
-        applicantSkills.some(app => app.includes(req) || req.includes(app))
-      );
-      
-      const matchPercentage = Math.round((matchedSkills.length / requiredSkills.length) * 100);
-      
-      aiInsights = {
-        skillMatch: matchPercentage,
-        overallScore: matchPercentage,
-        strengths: matchedSkills.map(s => `Strong in ${s}`),
-        gaps: requiredSkills.filter(s => !matchedSkills.includes(s)).map(s => `Missing: ${s}`),
-        recommendation: matchPercentage >= 70 ? 'select' : matchPercentage >= 50 ? 'review' : 'reject',
-        confidence: Math.min(matchPercentage + 20, 90)
-      };
+    try {
+      // Use enhanced scoring if candidate profile exists
+      if (candidate && candidate.profile) {
+        console.log('🎯 Calculating enhanced AI score with GitHub/LeetCode...');
+        const enhancedScore = await enhancedScoringService.calculateEnhancedScore(
+          { applicantProfile: candidate.profile },
+          candidate,
+          job
+        );
+        
+        aiInsights = {
+          skillMatch: enhancedScore.skillMatch || 0,
+          experienceScore: enhancedScore.experienceScore || 0,
+          githubScore: enhancedScore.githubScore || 0,
+          leetcodeScore: enhancedScore.leetcodeScore || 0,
+          educationScore: enhancedScore.educationScore || 0,
+          profileCompleteness: enhancedScore.profileCompleteness || 0,
+          overallScore: enhancedScore.overallScore || 0,
+          strengths: enhancedScore.strengths || [],
+          gaps: enhancedScore.gaps || [],
+          recommendation: enhancedScore.recommendation || 'review',
+          confidence: enhancedScore.confidence || 50,
+          insights: enhancedScore.insights || []
+        };
+      } else {
+        // Fallback to basic skill matching if no profile
+        console.log('⚠️ Using basic skill matching (no profile found)');
+        if (applicantProfile?.skills && job.requiredSkills && job.requiredSkills.length > 0) {
+          const applicantSkills = applicantProfile.skills.map(s => s.toLowerCase());
+          const requiredSkills = job.requiredSkills.map(s => s.toLowerCase());
+          
+          const matchedSkills = requiredSkills.filter(req => 
+            applicantSkills.some(app => app.includes(req) || req.includes(app))
+          );
+          
+          const matchPercentage = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+          
+          aiInsights = {
+            skillMatch: matchPercentage,
+            overallScore: matchPercentage,
+            githubScore: 0,
+            leetcodeScore: 0,
+            strengths: matchedSkills.map(s => `Strong in ${s}`),
+            gaps: requiredSkills.filter(s => !matchedSkills.includes(s)).map(s => `Missing: ${s}`),
+            recommendation: matchPercentage >= 70 ? 'select' : matchPercentage >= 50 ? 'review' : 'reject',
+            confidence: Math.min(matchPercentage + 20, 90)
+          };
+        }
+      }
+    } catch (scoringError) {
+      console.error('Error calculating enhanced score:', scoringError);
+      // Continue with default aiInsights
     }
 
     // Create application
     const application = new Application({
-      applicantId,
+      applicantId: finalApplicantId,
+      applicantName: applicantName || candidate?.name || '',
+      applicantEmail: applicantEmail || candidate?.email || '',
       jobId,
       coverLetter,
       status: 'pending',
@@ -76,6 +131,14 @@ router.post('/apply', async (req, res) => {
 
     // Update job applicant count
     await Job.findByIdAndUpdate(jobId, { $inc: { applicantCount: 1 } });
+
+    // Send notification email to recruiter
+    try {
+      await applicationNotificationService.notifyRecruiter(application, job, candidate);
+    } catch (emailError) {
+      console.error('Email notification error:', emailError);
+      // Don't fail the application if email fails
+    }
 
     res.status(201).json(application);
   } catch (error) {

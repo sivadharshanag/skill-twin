@@ -33,6 +33,8 @@ import aiContextRoutes from './routes/aiContext.routes.js';
 import notesRoutes from './routes/notes.routes.js';
 import resumeTemplatesRoutes from './routes/resumeTemplates.routes.js';
 import regulationRoutes from './routes/regulation.routes.js';
+import recruiterInterviewRoutes from './routes/recruiterInterview.routes.js';
+import talentPoolRoutes from './routes/talentPool.routes.js';
 import { startAllEmailJobs } from './jobs/emailScheduler.js';
 import { startSkillDecayJob } from './jobs/skillDecay.js';
 
@@ -135,6 +137,8 @@ app.use('/api/ai-context', aiContextRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api/resume-templates', resumeTemplatesRoutes);
 app.use('/api/regulation', regulationRoutes);
+app.use('/api/recruiter-interviews', recruiterInterviewRoutes);
+app.use('/api/talent-pool', talentPoolRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

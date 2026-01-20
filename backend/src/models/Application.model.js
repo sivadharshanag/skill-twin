@@ -6,6 +6,14 @@ const ApplicationSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  applicantName: {
+    type: String,
+    default: ''
+  },
+  applicantEmail: {
+    type: String,
+    default: ''
+  },
   jobId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Job',
@@ -40,7 +48,9 @@ const ApplicationSchema = new mongoose.Schema({
     skillMatch: { type: Number, default: 0 },
     experienceScore: { type: Number, default: 0 },
     githubScore: { type: Number, default: 0 },
+    leetcodeScore: { type: Number, default: 0 },
     educationScore: { type: Number, default: 0 },
+    profileCompleteness: { type: Number, default: 0 },
     overallScore: { type: Number, default: 0 },
     aiMatchScore: { type: Number, default: 0 },
     hiringReadinessScore: { type: Number, default: 0 },
@@ -50,6 +60,7 @@ const ApplicationSchema = new mongoose.Schema({
     riskFactorsList: [String],
     projectAnalysis: { type: String, default: '' },
     improvementSuggestions: [String],
+    insights: [mongoose.Schema.Types.Mixed],
     recommendation: {
       type: String,
       enum: ['select', 'review', 'reject'],

@@ -295,7 +295,11 @@ export default function PlacementPrep() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">
-                {progress?.interviewReadinessScore || 0}%
+                {loading ? (
+                  <span className="text-muted-foreground">--</span>
+                ) : (
+                  `${progress?.interviewReadinessScore || 0}%`
+                )}
               </p>
               <p className="text-xs text-muted-foreground">Interview Ready</p>
             </div>
@@ -309,7 +313,11 @@ export default function PlacementPrep() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">
-                {progress?.dsaTopicsCompleted || 0}
+                {loading ? (
+                  <span className="text-muted-foreground">--</span>
+                ) : (
+                  progress?.dsaTopicsCompleted || 0
+                )}
               </p>
               <p className="text-xs text-muted-foreground">DSA Topics Mastered</p>
             </div>
@@ -323,7 +331,11 @@ export default function PlacementPrep() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">
-                {progress?.aptitudeTestsTaken || 0}
+                {loading ? (
+                  <span className="text-muted-foreground">--</span>
+                ) : (
+                  progress?.aptitudeTestsTaken || 0
+                )}
               </p>
               <p className="text-xs text-muted-foreground">Aptitude Tests</p>
             </div>
@@ -337,7 +349,16 @@ export default function PlacementPrep() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">
-                {progress?.currentStreak || 0} days
+                {loading ? (
+                  <span className="text-muted-foreground">--</span>
+                ) : (
+                  <>
+                    {progress?.currentStreak || 0}
+                    <span className="text-sm font-normal text-muted-foreground ml-1">
+                      {progress?.currentStreak === 1 ? 'day' : 'days'}
+                    </span>
+                  </>
+                )}
               </p>
               <p className="text-xs text-muted-foreground">Current Streak</p>
             </div>
@@ -512,119 +533,6 @@ export default function PlacementPrep() {
         </div>
       </div>
 
-      {/* Resume Templates Section */}
-      <div className="card-surface p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 flex items-center justify-center">
-            <FileText className="w-7 h-7 text-blue-500" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground">Resume Templates</h2>
-            <p className="text-sm text-muted-foreground">ATS-optimized, professionally designed resume templates</p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => navigate('/resume-templates')}
-          className="w-full card-surface border-2 border-dashed border-blue-500/40 bg-gradient-to-r from-blue-500/5 to-blue-500/10 p-5 rounded-xl hover:border-blue-500 transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                <Award className="w-6 h-6 text-blue-500" />
-              </div>
-              <div className="text-left">
-                <h3 className="text-lg font-semibold text-foreground group-hover:text-blue-500 transition-colors flex items-center gap-2">
-                  Browse Template Library
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-500 font-medium">Official</span>
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Download editable DOCX templates • SDE, Data Science & more
-                </p>
-              </div>
-            </div>
-            <div className="px-4 py-2 rounded-md bg-blue-500 hover:bg-blue-600 text-white font-medium flex items-center gap-2 shrink-0">
-              Browse
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </div>
-        </button>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">✅ ATS Optimized</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">📝 Editable</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">🎯 Role-Specific</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">⭐ Professional</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Community Notes Section */}
-      <div className="card-surface p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 flex items-center justify-center">
-            <FileText className="w-7 h-7 text-emerald-500" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground">Community Notes</h2>
-            <p className="text-sm text-muted-foreground">Share and access study materials uploaded by students</p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => navigate('/community-notes')}
-          className="w-full card-surface border-2 border-dashed border-emerald-500/40 bg-gradient-to-r from-emerald-500/5 to-emerald-500/10 p-5 rounded-xl hover:border-emerald-500 transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-                <Users className="w-6 h-6 text-emerald-500" />
-              </div>
-              <div className="text-left">
-                <h3 className="text-lg font-semibold text-foreground group-hover:text-emerald-500 transition-colors flex items-center gap-2">
-                  Browse Notes Library
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 font-medium">Community</span>
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  PDF, DOCX & more • Filter by category • Download & Upload
-                </p>
-              </div>
-            </div>
-            <div className="px-4 py-2 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white font-medium flex items-center gap-2 shrink-0">
-              Explore
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </div>
-        </button>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">📄 PDF Notes</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">📝 DOCX Files</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">🖼️ Images</span>
-          </div>
-          <div className="text-xs text-center p-2 rounded-md bg-muted/50">
-            <span className="font-semibold text-foreground">📚 All Topics</span>
-          </div>
-        </div>
-      </div>
-
-      {/*   </div>
-          </div>
-        </div>
-      </div>
-      
       {/* Features Highlight */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="card-surface p-4 flex items-center gap-4">

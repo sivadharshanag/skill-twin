@@ -564,39 +564,50 @@ export const aiApi = {
 
 // Jobs API
 export interface Job {
-  _id: string;
+  _id?: string;
   recruiterId: string;
   title: string;
   description: string;
-  department: string;
+  department?: string;
+  requirements?: string | string[];
   requiredSkills: string[];
-  experienceLevel: 'fresher' | 'junior' | 'mid' | 'senior';
-  jobCategory: string;
+  skills?: string[];
+  experienceLevel: 'fresher' | 'junior' | 'mid' | 'senior' | 'Entry Level';
+  jobCategory?: string;
   location: string;
-  employmentType: 'Full-time' | 'Contract' | 'Part-time' | 'Internship';
+  type?: 'Full-time' | 'Contract' | 'Part-time' | 'Internship';
+  employmentType?: 'Full-time' | 'Contract' | 'Part-time' | 'Internship';
+  salary?: { min: number; max: number; currency: string };
   salaryMin?: number;
   salaryMax?: number;
-  status: 'active' | 'closed' | 'draft';
-  applicantCount: number;
-  openings: number;
-  company: string;
+  status: 'active' | 'closed' | 'draft' | 'open';
+  applicantCount?: number;
+  openings?: number;
+  company: string | { name: string; logo?: string; website?: string };
   companyDescription?: string;
   applicationDeadline?: string;
-  createdAt: string;
+  deadline?: string;
+  createdAt?: string;
 }
 
 export interface Application {
   _id: string;
   applicantId: string;
+  applicantName?: string;
+  applicantEmail?: string;
   jobId: string | Job;
   coverLetter?: string;
   status: 'pending' | 'under_review' | 'selected' | 'rejected' | 'reviewing' | 'shortlisted' | 'interview' | 'hired';
+  aiScore?: number;
   aiInsights?: {
     overallScore: number;
     skillMatch: number;
+    githubScore?: number;
+    leetcodeScore?: number;
     strengths: string[];
     gaps: string[];
     recommendation: 'select' | 'review' | 'reject';
+    summary?: string;
   };
   appliedAt: string;
 }
@@ -721,6 +732,52 @@ export const recruiterApi = {
         appliedAt: string;
       }>;
     }>(`/recruiter/dashboard/${userId}`),
+  
+  // Interview scheduling
+  scheduleInterview: (data: {
+    applicationId: string;
+    scheduledDate: string;
+    interviewType: string;
+    duration?: number;
+    meetingLink?: string;
+    notes?: string;
+  }) =>
+    apiCall<any>('/recruiter-interviews/schedule', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateInterview: (interviewId: string, data: any) =>
+    apiCall<any>(`/recruiter-interviews/${interviewId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  
+  getInterviews: (recruiterId: string) =>
+    apiCall<any[]>(`/recruiter-interviews/recruiter/${recruiterId}`),
+  
+  // Talent pool
+  addToTalentPool: (data: {
+    candidateId: string;
+    candidateName: string;
+    candidateEmail: string;
+    skills: string[];
+    source?: string;
+    notes?: string;
+  }) =>
+    apiCall<any>('/talent-pool', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  getTalentPool: (recruiterId: string) =>
+    apiCall<any[]>(`/talent-pool/recruiter/${recruiterId}`),
+  
+  updateTalentPoolEntry: (entryId: string, data: any) =>
+    apiCall<any>(`/talent-pool/${entryId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
 };
 
 // Health check

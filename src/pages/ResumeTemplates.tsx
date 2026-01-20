@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { 
   Download, FileText, Calendar, Filter, 
-  Sparkles, Award, Briefcase, Search
+  Sparkles, Award, Briefcase, Search, Eye
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,27 +17,25 @@ import { cn } from '@/lib/utils';
 
 const FILE_ICONS: Record<string, string> = {
   pdf: '📄',
-  docx: '📝',
-  doc: '📝'
+  single: '📄',
+  double: '📑'
 };
 
 interface ResumeTemplate {
   id: string;
-  fileName: string;
-  title: string;
-  fileType: string;
-  fileSize: number;
+  name: string;
+  type: 'single' | 'double';
+  path: string;
+  size: number;
   createdAt: string;
-  role: string;
-  experienceLevel: string;
+  updatedAt: string;
 }
 
 export default function ResumeTemplates() {
   const [templates, setTemplates] = useState<ResumeTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState('All');
-  const [experienceFilter, setExperienceFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
 
   useEffect(() => {
     fetchTemplates();
@@ -47,10 +45,17 @@ export default function ResumeTemplates() {
     try {
       setLoading(true);
       const response = await fetch('http://localhost:3001/api/resume-templates');
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
       const result = await response.json();
 
-      if (result.success) {
+      if (result.success && result.data) {
         setTemplates(result.data);
+      } else {
+        console.warn('Unexpected API response format:', result);
       }
     } catch (error) {
       console.error('Error fetching templates:', error);
@@ -59,8 +64,37 @@ export default function ResumeTemplates() {
     }
   };
 
-  const handleDownload = (fileName: string) => {
-    window.open(`http://localhost:3001/api/resume-templates/download/${fileName}`, '_blank');
+  const handleDownload = async (path: string, filename: string) => {
+    try {
+      // Add download=true query parameter to force download
+      const downloadUrl = `http://localhost:3001${path}?download=true`;
+      const response = await fetch(downloadUrl);
+
+      if (!response.ok) {
+        throw new Error(`Failed to download: ${response.statusText}`);
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Download error:', error);
+      alert('Failed to download the resume template. Please try again.');
+    }
+  };
+
+  const handleView = (path: string) => {
+    // Open directly for inline preview (no download parameter)
+    const viewUrl = `http://localhost:3001${path}`;
+    // Open in new window with specific size for better preview experience
+    window.open(viewUrl, '_blank', 'noopener,noreferrer');
   };
 
   const formatFileSize = (bytes: number) => {
@@ -74,16 +108,14 @@ export default function ResumeTemplates() {
     return date.toLocaleDateString();
   };
 
-  // Get unique roles and experience levels
-  const roles = ['All', ...Array.from(new Set(templates.map(t => t.role)))];
-  const experienceLevels = ['All', ...Array.from(new Set(templates.map(t => t.experienceLevel)))];
+  // Get unique template types
+  const templateTypes = ['All', 'single', 'double'];
 
   // Filter templates
   const filteredTemplates = templates.filter(template => {
-    const matchesSearch = template.title.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter === 'All' || template.role === roleFilter;
-    const matchesExperience = experienceFilter === 'All' || template.experienceLevel === experienceFilter;
-    return matchesSearch && matchesRole && matchesExperience;
+    const matchesSearch = template.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesType = typeFilter === 'All' || template.type === typeFilter;
+    return matchesSearch && matchesType;
   });
 
   return (
@@ -127,8 +159,8 @@ export default function ResumeTemplates() {
                 <Briefcase className="w-5 h-5 text-caution" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-foreground">{roles.length - 1}</p>
-                <p className="text-xs text-muted-foreground">Role Categories</p>
+                <p className="text-2xl font-bold text-foreground">{templateTypes.length - 1}</p>
+                <p className="text-xs text-muted-foreground">Template Types</p>
               </div>
             </div>
           </div>
@@ -175,30 +207,16 @@ export default function ResumeTemplates() {
               />
             </div>
 
-            {/* Role Filter */}
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
+            {/* Type Filter */}
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="w-full lg:w-48 bg-background">
                 <Filter className="w-4 h-4 mr-2" />
-                <SelectValue placeholder="Role" />
+                <SelectValue placeholder="Template Type" />
               </SelectTrigger>
               <SelectContent>
-                {roles.map(role => (
-                  <SelectItem key={role} value={role}>
-                    {role}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Experience Filter */}
-            <Select value={experienceFilter} onValueChange={setExperienceFilter}>
-              <SelectTrigger className="w-full lg:w-48 bg-background">
-                <SelectValue placeholder="Experience" />
-              </SelectTrigger>
-              <SelectContent>
-                {experienceLevels.map(level => (
-                  <SelectItem key={level} value={level}>
-                    {level}
+                {templateTypes.map(type => (
+                  <SelectItem key={type} value={type}>
+                    {type === 'All' ? 'All Types' : type === 'single' ? 'Single Column' : 'Double Column'}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -234,18 +252,18 @@ export default function ResumeTemplates() {
                 <div className="p-4 border-b border-border">
                   <div className="flex items-start gap-3">
                     <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl shrink-0">
-                      {FILE_ICONS[template.fileType] || '📄'}
+                      {FILE_ICONS[template.type] || '📄'}
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                        {template.title}
+                        {template.name.replace('.pdf', '')}
                       </h3>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                          {template.role}
+                          {template.type === 'single' ? 'Single Column' : 'Double Column'}
                         </span>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-caution/10 text-caution">
-                          {template.experienceLevel}
+                          PDF
                         </span>
                       </div>
                     </div>
@@ -258,9 +276,9 @@ export default function ResumeTemplates() {
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <FileText className="w-3 h-3" />
-                      {template.fileType.toUpperCase()}
+                      PDF
                     </div>
-                    <div>{formatFileSize(template.fileSize)}</div>
+                    <div>{formatFileSize(template.size)}</div>
                   </div>
 
                   {/* Features */}
@@ -271,11 +289,11 @@ export default function ResumeTemplates() {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <div className="w-1.5 h-1.5 rounded-full bg-primary"></div>
-                      Editable in Word/Google Docs
+                      Professional Layout
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <div className="w-1.5 h-1.5 rounded-full bg-caution"></div>
-                      Professional Layout
+                      {template.type === 'single' ? 'Clean Single Column' : 'Organized Double Column'}
                     </div>
                   </div>
 
@@ -287,13 +305,21 @@ export default function ResumeTemplates() {
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 pt-0">
+                <div className="p-4 pt-0 space-y-2">
                   <Button
-                    onClick={() => handleDownload(template.fileName)}
+                    onClick={() => handleView(template.path)}
+                    variant="outline"
+                    className="w-full gap-2"
+                  >
+                    <Eye className="w-4 h-4" />
+                    Preview
+                  </Button>
+                  <Button
+                    onClick={() => handleDownload(template.path, template.name)}
                     className="w-full gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    Download Template
+                    Download
                   </Button>
                 </div>
               </div>
