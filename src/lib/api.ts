@@ -1152,20 +1152,20 @@ export const integrationApi = {
         stats: any;
         lastSynced: string | null;
       };
-    }>('/integrations/status'),
+    }>('/integration/status'),
 
   // GitHub (username-based for local dev, OAuth for production)
   connectGitHub: (username: string) =>
     apiCall<{
       message: string;
       github: any;
-    }>('/integrations/github/connect-token', {
+    }>('/integration/github/connect-token', {
       method: 'POST',
       body: JSON.stringify({ username }),
     }),
 
   disconnectGitHub: () =>
-    apiCall<{ message: string }>('/integrations/github', {
+    apiCall<{ message: string }>('/integration/github', {
       method: 'DELETE',
     }),
 
@@ -1174,7 +1174,7 @@ export const integrationApi = {
       message: string;
       contributions: number;
       currentStreak: number;
-    }>('/integrations/github/sync', {
+    }>('/integration/github/sync', {
       method: 'POST',
     }),
 
@@ -1183,13 +1183,13 @@ export const integrationApi = {
     apiCall<{
       message: string;
       leetcode: any;
-    }>('/integrations/leetcode/connect', {
+    }>('/integration/leetcode/connect', {
       method: 'POST',
       body: JSON.stringify({ username }),
     }),
 
   disconnectLeetCode: () =>
-    apiCall<{ message: string }>('/integrations/leetcode', {
+    apiCall<{ message: string }>('/integration/leetcode', {
       method: 'DELETE',
     }),
 
@@ -1198,7 +1198,7 @@ export const integrationApi = {
       message: string;
       problemsSolved: number;
       currentStreak: number;
-    }>('/integrations/leetcode/sync', {
+    }>('/integration/leetcode/sync', {
       method: 'POST',
     }),
 };
