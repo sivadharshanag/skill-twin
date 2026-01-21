@@ -1,97 +1,57 @@
 import express from 'express';
-import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import ResumeTemplate from '../models/ResumeTemplate.js';
 
 const router = express.Router();
 
-// Base resume folder path (root/resume/)
-const RESUME_BASE_FOLDER = path.join(__dirname, '../../../resume');
-const SINGLE_COL_FOLDER = path.join(RESUME_BASE_FOLDER, 'SINGLE COL/SINGLE COL');
-const DOUBLE_COL_FOLDER = path.join(RESUME_BASE_FOLDER, 'DOUBLE COL/DOUBLE COL');
-
-// Create the required directories if they don't exist
-const ensureDirectoriesExist = () => {
-    [SINGLE_COL_FOLDER, DOUBLE_COL_FOLDER].forEach(dir => {
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-            console.log(`Created directory: ${dir}`);
-        }
-    });
-};
-
-// Ensure directories exist when the server starts
-ensureDirectoriesExist();
-
 /**
  * @route   GET /api/resume-templates
- * @desc    Get list of all resume templates from both single and double column folders
+ * @desc    Get list of all resume templates from MongoDB
  * @access  Public
  */
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
     try {
-        const templates = [];
+        const { type, search, sort = '-uploadedAt', page = 1, limit = 100 } = req.query;
 
-        // Function to process template files from a directory
-        const processTemplates = (dir, type) => {
-            if (!fs.existsSync(dir)) {
-                console.warn(`Directory not found: ${dir}`);
-                return [];
-            }
+        // Build query
+        const query = {};
+        if (type && ['single', 'double'].includes(type)) {
+            query.type = type;
+        }
+        if (search) {
+            query.$or = [
+                { name: { $regex: search, $options: 'i' } },
+                { originalName: { $regex: search, $options: 'i' } },
+            ];
+        }
 
-            try {
-                const files = fs.readdirSync(dir);
-                console.log(`Found ${files.length} files in ${dir}`);
+        // Pagination
+        const skip = (parseInt(page) - 1) * parseInt(limit);
 
-                return files
-                    .filter(file => {
-                        const ext = path.extname(file).toLowerCase();
-                        const isPdf = ext === '.pdf';
-                        if (!isPdf) {
-                            console.log(`Skipping non-PDF file: ${file}`);
-                        }
-                        return isPdf;
-                    })
-                    .map(file => {
-                        const filePath = path.join(dir, file);
-                        const stats = fs.statSync(filePath);
+        // Fetch templates
+        const templates = await ResumeTemplate
+            .find(query)
+            .sort(sort)
+            .skip(skip)
+            .limit(parseInt(limit))
+            .select('-__v')
+            .lean();
 
-                        return {
-                            id: `${type}_${file.replace(/[^a-zA-Z0-9]/g, '_')}`,
-                            name: file,
-                            type: type, // 'single' or 'double'
-                            path: `/api/resume-templates/${type}/${encodeURIComponent(file)}`,
-                            size: stats.size,
-                            createdAt: stats.birthtime,
-                            updatedAt: stats.mtime
-                        };
-                    });
-            } catch (error) {
-                console.error(`Error reading directory ${dir}:`, error);
-                return [];
-            }
-        };
+        // Count total
+        const total = await ResumeTemplate.countDocuments(query);
 
-        // Process both single and double column templates
-        const singleColTemplates = processTemplates(SINGLE_COL_FOLDER, 'single');
-        const doubleColTemplates = processTemplates(DOUBLE_COL_FOLDER, 'double');
-
-        // Combine all templates
-        const allTemplates = [...singleColTemplates, ...doubleColTemplates];
-        console.log(`Total templates found: ${allTemplates.length}`);
+        console.log(`Found ${templates.length} resume templates (total: ${total})`);
 
         res.json({
             success: true,
-            count: allTemplates.length,
-            data: allTemplates
+            count: templates.length,
+            total,
+            page: parseInt(page),
+            pages: Math.ceil(total / parseInt(limit)),
+            data: templates
         });
 
     } catch (error) {
-        console.error('Error in /api/resume-templates:', error);
+        console.error('Error fetching resume templates:', error);
         res.status(500).json({
             success: false,
             message: 'Failed to fetch resume templates',
@@ -102,67 +62,75 @@ router.get('/', (req, res) => {
 });
 
 /**
- * @route   GET /api/resume-templates/:type/:filename
- * @desc    Get a specific resume template file (preview or download)
+ * @route   GET /api/resume-templates/:id
+ * @desc    Get a specific resume template by ID or redirect to Cloudinary URL
  * @access  Public
- * @query   download=true - Force download instead of inline preview
  */
-router.get('/:type/:filename', (req, res) => {
+router.get('/:id', async (req, res) => {
     try {
-        const { type, filename } = req.params;
+        const { id } = req.params;
         const { download } = req.query;
 
-        // Validate type
-        if (!['single', 'double'].includes(type)) {
-            console.error(`Invalid template type: ${type}`);
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid template type. Must be "single" or "double"'
-            });
-        }
+        // Find template
+        const template = await ResumeTemplate.findById(id);
 
-        // Prevent directory traversal
-        if (filename.includes('..') || filename.includes('/')) {
-            console.error(`Potential path traversal attempt: ${filename}`);
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid filename'
-            });
-        }
-
-        const folderPath = type === 'single' ? SINGLE_COL_FOLDER : DOUBLE_COL_FOLDER;
-        const filePath = path.join(folderPath, filename);
-
-        console.log(`Attempting to serve file: ${filePath} (download: ${download})`);
-
-        if (!fs.existsSync(filePath)) {
-            console.error(`File not found: ${filePath}`);
+        if (!template) {
             return res.status(404).json({
                 success: false,
-                message: 'Template not found',
-                path: filePath,
-                filesInDir: fs.existsSync(folderPath) ? fs.readdirSync(folderPath) : []
+                message: 'Template not found'
             });
         }
 
-        // Set headers - inline for preview, attachment for download
+        // Increment download count
         if (download === 'true') {
-            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-        } else {
-            res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+            template.downloads += 1;
+            await template.save();
         }
-        res.setHeader('Content-Type', 'application/pdf');
 
-        // Send the file
-        res.sendFile(filePath);
+        // Redirect to Cloudinary URL
+        res.redirect(template.cloudinaryUrl);
 
     } catch (error) {
-        console.error('Error serving resume template:', error);
+        console.error('Error fetching resume template:', error);
         res.status(500).json({
             success: false,
             message: 'Failed to fetch resume template',
-            error: error.message,
-            stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   POST /api/resume-templates/increment-download/:id
+ * @desc    Increment download count for a template
+ * @access  Public
+ */
+router.post('/increment-download/:id', async (req, res) => {
+    try {
+        const template = await ResumeTemplate.findByIdAndUpdate(
+            req.params.id,
+            { $inc: { downloads: 1 } },
+            { new: true }
+        );
+
+        if (!template) {
+            return res.status(404).json({
+                success: false,
+                message: 'Template not found'
+            });
+        }
+
+        res.json({
+            success: true,
+            downloads: template.downloads
+        });
+
+    } catch (error) {
+        console.error('Error incrementing download:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to update download count',
+            error: error.message
         });
     }
 });
