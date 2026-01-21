@@ -70,24 +70,22 @@ export default function ResumeTemplates() {
     }
   };
 
-  const handleDownload = async (cloudinaryUrl: string, filename: string) => {
+  const handleDownload = (cloudinaryUrl: string, filename: string) => {
     try {
-      const response = await fetch(cloudinaryUrl);
+      // Add Cloudinary's fl_attachment flag to force download
+      const downloadUrl = cloudinaryUrl.includes('/upload/')
+        ? cloudinaryUrl.replace('/upload/', `/upload/fl_attachment:${filename}/`)
+        : cloudinaryUrl;
 
-      if (!response.ok) {
-        throw new Error(`Failed to download: ${response.statusText}`);
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
+      // Create temporary link and trigger download
       const link = document.createElement('a');
-      link.href = url;
+      link.href = downloadUrl;
       link.download = filename;
-      link.style.display = 'none';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Download error:', error);
       alert('Failed to download the resume template. Please try again.');
@@ -95,7 +93,7 @@ export default function ResumeTemplates() {
   };
 
   const handleView = (cloudinaryUrl: string) => {
-    // Open Cloudinary URL in new window for preview
+    // Cloudinary URLs can be opened directly - they have proper CORS headers for viewing
     window.open(cloudinaryUrl, '_blank', 'noopener,noreferrer');
   };
 
