@@ -22,11 +22,16 @@ const FILE_ICONS: Record<string, string> = {
 };
 
 interface ResumeTemplate {
-  id: string;
+  _id: string;
   name: string;
+  originalName: string;
   type: 'single' | 'double';
-  path: string;
-  size: number;
+  cloudinaryUrl: string;
+  cloudinaryPublicId: string;
+  thumbnailUrl?: string;
+  fileSize?: number;
+  downloads: number;
+  uploadedAt: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,7 +49,8 @@ export default function ResumeTemplates() {
   const fetchTemplates = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:3001/api/resume-templates');
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+      const response = await fetch(`${API_URL}/resume-templates`);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -64,11 +70,9 @@ export default function ResumeTemplates() {
     }
   };
 
-  const handleDownload = async (path: string, filename: string) => {
+  const handleDownload = async (cloudinaryUrl: string, filename: string) => {
     try {
-      // Add download=true query parameter to force download
-      const downloadUrl = `http://localhost:3001${path}?download=true`;
-      const response = await fetch(downloadUrl);
+      const response = await fetch(cloudinaryUrl);
 
       if (!response.ok) {
         throw new Error(`Failed to download: ${response.statusText}`);
@@ -90,11 +94,9 @@ export default function ResumeTemplates() {
     }
   };
 
-  const handleView = (path: string) => {
-    // Open directly for inline preview (no download parameter)
-    const viewUrl = `http://localhost:3001${path}`;
-    // Open in new window with specific size for better preview experience
-    window.open(viewUrl, '_blank', 'noopener,noreferrer');
+  const handleView = (cloudinaryUrl: string) => {
+    // Open Cloudinary URL in new window for preview
+    window.open(cloudinaryUrl, '_blank', 'noopener,noreferrer');
   };
 
   const formatFileSize = (bytes: number) => {
@@ -245,7 +247,7 @@ export default function ResumeTemplates() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredTemplates.map((template) => (
               <div
-                key={template.id}
+                key={template._id}
                 className="card-surface group hover:border-primary/50 transition-all duration-200"
               >
                 {/* Header */}
@@ -256,7 +258,7 @@ export default function ResumeTemplates() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                        {template.name.replace('.pdf', '')}
+                        {template.name}
                       </h3>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -278,7 +280,7 @@ export default function ResumeTemplates() {
                       <FileText className="w-3 h-3" />
                       PDF
                     </div>
-                    <div>{formatFileSize(template.size)}</div>
+                    <div>{template.fileSize ? formatFileSize(template.fileSize) : 'N/A'}</div>
                   </div>
 
                   {/* Features */}
@@ -297,17 +299,25 @@ export default function ResumeTemplates() {
                     </div>
                   </div>
 
-                  {/* Date */}
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground pt-2 border-t border-border">
-                    <Calendar className="w-3 h-3" />
-                    Added {formatDate(template.createdAt)}
+                  {/* Date & Downloads */}
+                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border">
+                    <div className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      Added {formatDate(template.uploadedAt)}
+                    </div>
+                    {template.downloads > 0 && (
+                      <div className="flex items-center gap-1">
+                        <Download className="w-3 h-3" />
+                        {template.downloads}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Footer */}
                 <div className="p-4 pt-0 space-y-2">
                   <Button
-                    onClick={() => handleView(template.path)}
+                    onClick={() => handleView(template.cloudinaryUrl)}
                     variant="outline"
                     className="w-full gap-2"
                   >
@@ -315,7 +325,7 @@ export default function ResumeTemplates() {
                     Preview
                   </Button>
                   <Button
-                    onClick={() => handleDownload(template.path, template.name)}
+                    onClick={() => handleDownload(template.cloudinaryUrl, template.originalName)}
                     className="w-full gap-2"
                   >
                     <Download className="w-4 h-4" />
