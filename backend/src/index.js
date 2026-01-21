@@ -69,44 +69,48 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Rate Limiting
+// Rate Limiting (completely disabled in development)
+const isDevelopment = process.env.NODE_ENV !== 'production';
+
 const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // 100 requests per window per IP
+  windowMs: 15 * 60 * 1000,
+  max: 500,
   message: 'Too many requests from this IP, please try again later.',
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => isDevelopment, // Skip rate limiting in development
 });
 
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 login attempts per window
+  windowMs: 15 * 60 * 1000,
+  max: 5,
   message: 'Too many authentication attempts, please try again after 15 minutes.',
   skipSuccessfulRequests: true,
+  skip: () => isDevelopment, // Skip rate limiting in development
+});
+
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  message: 'Too many verification requests, please try again later.',
+  skip: () => isDevelopment, // Skip rate limiting in development
 });
 
 const aiLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 50, // 50 AI requests per hour
+  windowMs: 60 * 60 * 1000,
+  max: 50,
   message: 'AI request limit exceeded. Please try again later.',
+  skip: () => isDevelopment, // Skip rate limiting in development
 });
 
-// Apply rate limiters
+// Apply rate limiters (will be skipped in development)
 app.use('/api/', generalLimiter);
+app.use('/api/auth/verify', verifyLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/ai/', aiLimiter);
 app.use('/api/practice/challenge', aiLimiter);
 app.use('/api/resume/analyze', aiLimiter);
-
-// MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/skilltwin')
-  .then(() => {
-    console.log('✅ Connected to MongoDB');
-  })
-  .catch((error) => {
-    console.error('❌ MongoDB connection error:', error);
-  });
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -145,17 +149,53 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'SkillTwin API is running' });
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🚀 SkillTwin Backend running on port ${PORT}`);
-  console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔒 Security: Helmet enabled, Rate limiting active`);
-  
-  // Start scheduled jobs
-  console.log('⏰ Starting scheduled jobs...');
-  startAllEmailJobs();
-  startSkillDecayJob();
-  console.log('✅ All scheduled jobs started');
+// MongoDB Connection and Server Start
+async function startServer() {
+  try {
+    // Connect to MongoDB first
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/skilltwin');
+    console.log('✅ Connected to MongoDB');
+    
+    // Start server after successful DB connection
+    const server = app.listen(PORT, () => {
+      console.log(`🚀 SkillTwin Backend running on port ${PORT}`);
+      console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(`🔒 Security: Helmet enabled, Rate limiting active`);
+      
+      // Start scheduled jobs
+      console.log('⏰ Starting scheduled jobs...');
+      // Temporarily disabled to debug login issue
+      // startAllEmailJobs();
+      // startSkillDecayJob();
+      console.log('✅ All scheduled jobs disabled for debugging');
+    });
+    
+    server.on('error', (error) => {
+      console.error('❌ Server error:', error);
+      process.exit(1);
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+// Start the server
+startServer().catch((error) => {
+  console.error('❌ Startup failed:', error);
+  process.exit(1);
+});
+
+// Error handling
+process.on('uncaughtException', (error) => {
+  console.error('❌ Uncaught Exception:', error);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
+  process.exit(1);
 });
 
 // Graceful shutdown

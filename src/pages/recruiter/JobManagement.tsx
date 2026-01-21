@@ -29,7 +29,8 @@ import {
 import { cn } from '@/lib/utils';
 
 const JOB_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Remote'];
-const EXPERIENCE_LEVELS = ['Entry Level', 'Mid Level', 'Senior Level', 'Lead', 'Manager'];
+const EXPERIENCE_LEVELS = ['fresher', 'junior', 'mid', 'senior'];
+const EXPERIENCE_LEVEL_LABELS: Record<string, string> = { fresher: 'Fresher/Entry Level', junior: 'Junior', mid: 'Mid Level', senior: 'Senior' };
 
 const JobManagement = () => {
   const { user } = useAuth();
@@ -49,8 +50,8 @@ const JobManagement = () => {
     description: '',
     requirements: '',
     location: '',
-    type: 'Full-time',
-    experienceLevel: 'Mid Level',
+    type: 'Full-time' as 'Full-time' | 'Contract' | 'Part-time' | 'Internship',
+    experienceLevel: 'mid' as 'fresher' | 'junior' | 'mid' | 'senior',
     salary: { min: 0, max: 0, currency: 'USD' },
     skills: '',
     deadline: '',
@@ -107,8 +108,8 @@ const JobManagement = () => {
       description: '',
       requirements: '',
       location: '',
-      type: 'Full-time',
-      experienceLevel: 'Mid Level',
+      type: 'Full-time' as 'Full-time' | 'Contract' | 'Part-time' | 'Internship',
+      experienceLevel: 'mid' as 'fresher' | 'junior' | 'mid' | 'senior',
       salary: { min: 0, max: 0, currency: 'USD' },
       skills: '',
       deadline: '',
@@ -133,12 +134,14 @@ const JobManagement = () => {
       description: job.description,
       requirements: Array.isArray(job.requirements) ? job.requirements.join('\n') : job.requirements || '',
       location: job.location || '',
-      type: job.type || 'Full-time',
-      experienceLevel: job.experienceLevel || 'Mid Level',
+      type: (job.type || job.employmentType || 'Full-time') as 'Full-time' | 'Contract' | 'Part-time' | 'Internship',
+      experienceLevel: (job.experienceLevel || 'mid') as 'fresher' | 'junior' | 'mid' | 'senior',
       salary: job.salary || { min: 0, max: 0, currency: 'USD' },
-      skills: Array.isArray(job.skills) ? job.skills.join(', ') : '',
+      skills: Array.isArray(job.skills) ? job.skills.join(', ') : (Array.isArray(job.requiredSkills) ? job.requiredSkills.join(', ') : ''),
       deadline: job.deadline ? new Date(job.deadline).toISOString().split('T')[0] : '',
-      company: job.company || { name: '', logo: '', website: '' }
+      company: typeof job.company === 'string' 
+        ? { name: job.company, logo: '', website: '' } 
+        : { name: job.company?.name || '', logo: job.company?.logo || '', website: job.company?.website || '' }
     });
     setIsDialogOpen(true);
   };
@@ -150,18 +153,24 @@ const JobManagement = () => {
     try {
       setIsSaving(true);
       
+      // Map experienceLevel to backend enum values
+      const expLevelMap: Record<string, string> = {
+        'Entry Level': 'fresher',
+        'fresher': 'fresher',
+        'junior': 'junior',
+        'mid': 'mid',
+        'senior': 'senior'
+      };
+      
       const jobData = {
         title: formData.title,
         description: formData.description,
-        department: formData.department,
         location: formData.location,
-        employmentType: formData.employmentType,
-        experienceLevel: formData.experienceLevel,
-        salaryMin: formData.salaryMin,
-        salaryMax: formData.salaryMax,
-        openings: formData.openings,
-        applicationDeadline: formData.applicationDeadline,
-        company: formData.company,
+        employmentType: formData.type,
+        experienceLevel: expLevelMap[formData.experienceLevel] || 'mid',
+        salaryMin: formData.salary.min,
+        salaryMax: formData.salary.max,
+        applicationDeadline: formData.deadline,
         requiredSkills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
       };
 
@@ -213,7 +222,7 @@ const JobManagement = () => {
     }
   };
 
-  const handleStatusChange = async (jobId: string, newStatus: string) => {
+  const handleStatusChange = async (jobId: string, newStatus: 'open' | 'active' | 'closed' | 'draft') => {
     if (!user?._id) return;
     
     try {
@@ -337,7 +346,7 @@ const JobManagement = () => {
                     <Label htmlFor="type">Job Type</Label>
                     <Select
                       value={formData.type}
-                      onValueChange={(value) => setFormData({ ...formData, type: value })}
+                      onValueChange={(value) => setFormData({ ...formData, type: value as 'Full-time' | 'Contract' | 'Part-time' | 'Internship' })}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Select type" />
@@ -353,14 +362,14 @@ const JobManagement = () => {
                     <Label htmlFor="experience">Experience Level</Label>
                     <Select
                       value={formData.experienceLevel}
-                      onValueChange={(value) => setFormData({ ...formData, experienceLevel: value })}
+                      onValueChange={(value) => setFormData({ ...formData, experienceLevel: value as 'fresher' | 'junior' | 'mid' | 'senior' })}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Select level" />
                       </SelectTrigger>
                       <SelectContent>
                         {EXPERIENCE_LEVELS.map(level => (
-                          <SelectItem key={level} value={level}>{level}</SelectItem>
+                          <SelectItem key={level} value={level}>{EXPERIENCE_LEVEL_LABELS[level] || level}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -540,16 +549,17 @@ const JobManagement = () => {
                     
                     <div className="flex items-center gap-2">
                       <Select
-                        value={job.status || 'open'}
-                        onValueChange={(value) => handleStatusChange(job._id!, value)}
+                        value={job.status || 'active'}
+                        onValueChange={(value) => handleStatusChange(job._id!, value as 'open' | 'active' | 'closed' | 'draft')}
                       >
                         <SelectTrigger className="w-[100px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
                           <SelectItem value="open">Open</SelectItem>
-                          <SelectItem value="paused">Paused</SelectItem>
                           <SelectItem value="closed">Closed</SelectItem>
+                          <SelectItem value="draft">Draft</SelectItem>
                         </SelectContent>
                       </Select>
                       <Button variant="outline" size="icon" onClick={() => openEditDialog(job)}>

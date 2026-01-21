@@ -83,7 +83,7 @@ const ApplicationsReview = () => {
     return matchesSearch && matchesStatus && matchesJob;
   });
 
-  const updateStatus = async (applicationId: string, newStatus: string, feedback?: string) => {
+  const updateStatus = async (applicationId: string, newStatus: 'pending' | 'under_review' | 'selected' | 'rejected' | 'reviewing' | 'shortlisted' | 'interview' | 'hired', feedback?: string) => {
     try {
       setIsUpdating(true);
       await applicationsApi.updateStatus(applicationId, newStatus, feedback);
@@ -91,7 +91,7 @@ const ApplicationsReview = () => {
       setApplications(prev => 
         prev.map(app => 
           app._id === applicationId ? { ...app, status: newStatus } : app
-        )
+        ) as typeof prev
       );
       
       toast({
@@ -140,7 +140,10 @@ const ApplicationsReview = () => {
     return date.toLocaleDateString();
   };
 
-  const getJobTitle = (jobId: string) => {
+  const getJobTitle = (jobId: string | Job) => {
+    if (typeof jobId === 'object' && jobId !== null) {
+      return jobId.title || 'Unknown Job';
+    }
     const job = jobs.find(j => j._id === jobId);
     return job?.title || 'Unknown Job';
   };

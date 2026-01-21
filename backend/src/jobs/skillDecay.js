@@ -213,10 +213,11 @@ export function startSkillDecayJob() {
   console.log('⏰ Skill decay job scheduled (daily at 3:00 AM UTC)');
   
   // Optional: Run immediately on startup for testing (comment out in production)
-  if (process.env.NODE_ENV === 'development') {
-    console.log('🧪 Running skill decay job immediately (development mode)...');
-    setTimeout(applySkillDecay, 5000); // Run after 5 seconds
-  }
+  // Disabled temporarily for debugging
+  // if (process.env.NODE_ENV === 'development') {
+  //   console.log('🧪 Running skill decay job immediately (development mode)...');
+  //   setTimeout(applySkillDecay, 5000); // Run after 5 seconds
+  // }
 }
 
 // Export for manual testing

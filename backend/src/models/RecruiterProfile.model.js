@@ -9,7 +9,7 @@ const RecruiterProfileSchema = new mongoose.Schema({
   },
   company: {
     type: String,
-    required: [true, 'Company name is required'],
+    default: '',
     trim: true
   },
   companyDescription: {

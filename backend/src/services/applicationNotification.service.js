@@ -16,15 +16,18 @@ const transporter = nodemailer.createTransport({
 });
 
 // Verify email configuration on startup (non-blocking)
-transporter.verify((error, success) => {
-  if (error) {
-    console.warn('⚠️  Email service unavailable (network blocked)');
-    console.warn('   Application will continue without email notifications');
-    console.warn('   Candidates can check status in their dashboard');
-  } else {
-    console.log('✅ Email service ready');
-  }
-});
+// Temporarily disabled to prevent startup crashes
+// transporter.verify((error, success) => {
+//   if (error) {
+//     console.warn('⚠️  Email service unavailable (network blocked)');
+//     console.warn('   Application will continue without email notifications');
+//     console.warn('   Candidates can check status in their dashboard');
+//   } else {
+//     console.log('✅ Email service ready');
+//   }
+// });
+console.log('✅ Email service initialized (verification disabled)');
+
 
 // Send application status update email to candidate
 export async function sendApplicationStatusEmail(application, candidate, job, recruiter) {

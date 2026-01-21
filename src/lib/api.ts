@@ -754,7 +754,7 @@ export const recruiterApi = {
     }),
   
   getInterviews: (recruiterId: string) =>
-    apiCall<any[]>(`/recruiter-interviews/recruiter/${recruiterId}`),
+    apiCall<{ interviews: any[] }>(`/recruiter-interviews?recruiterId=${recruiterId}`),
   
   // Talent pool
   addToTalentPool: (data: {
@@ -771,7 +771,7 @@ export const recruiterApi = {
     }),
   
   getTalentPool: (recruiterId: string) =>
-    apiCall<any[]>(`/talent-pool/recruiter/${recruiterId}`),
+    apiCall<{ entries: any[]; stats: any; tags: string[] }>(`/talent-pool?recruiterId=${recruiterId}`),
   
   updateTalentPoolEntry: (entryId: string, data: any) =>
     apiCall<any>(`/talent-pool/${entryId}`, {

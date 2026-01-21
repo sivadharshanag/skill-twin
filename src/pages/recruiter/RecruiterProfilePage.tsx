@@ -99,7 +99,20 @@ const RecruiterProfile = () => {
 
     try {
       setIsSaving(true);
-      await recruiterApi.updateProfile(user._id, profile);
+      // Map frontend field names to backend field names
+      const profileData = {
+        company: profile.companyName,
+        companyDescription: profile.companyDescription,
+        companyWebsite: profile.companyWebsite,
+        companyLocation: profile.location,
+        companySize: profile.companySize,
+        industry: profile.industry,
+        position: profile.position,
+        department: profile.department,
+        linkedinUrl: profile.linkedIn,
+        phone: profile.contactPhone,
+      };
+      await recruiterApi.updateProfile(user._id, profileData);
       toast({
         title: 'Profile Updated',
         description: 'Your company profile has been saved successfully.'
