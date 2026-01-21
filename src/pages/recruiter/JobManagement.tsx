@@ -151,20 +151,28 @@ const JobManagement = () => {
       setIsSaving(true);
       
       const jobData = {
-        ...formData,
-        requirements: formData.requirements.split('\n').filter(r => r.trim()),
-        skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
-        recruiterId: user._id
+        title: formData.title,
+        description: formData.description,
+        department: formData.department,
+        location: formData.location,
+        employmentType: formData.employmentType,
+        experienceLevel: formData.experienceLevel,
+        salaryMin: formData.salaryMin,
+        salaryMax: formData.salaryMax,
+        openings: formData.openings,
+        applicationDeadline: formData.applicationDeadline,
+        company: formData.company,
+        requiredSkills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
       };
 
       if (editingJob) {
-        await jobsApi.update(editingJob._id!, jobData);
+        await jobsApi.update(editingJob._id!, user._id, jobData);
         toast({
           title: 'Job Updated',
           description: 'Job posting has been updated successfully.'
         });
       } else {
-        await jobsApi.create(jobData);
+        await jobsApi.create(user._id, jobData);
         toast({
           title: 'Job Created',
           description: 'New job posting has been created successfully.'
@@ -187,9 +195,10 @@ const JobManagement = () => {
 
   const handleDelete = async (jobId: string) => {
     if (!window.confirm('Are you sure you want to delete this job posting?')) return;
+    if (!user?._id) return;
 
     try {
-      await jobsApi.delete(jobId);
+      await jobsApi.delete(jobId, user._id);
       toast({
         title: 'Job Deleted',
         description: 'Job posting has been deleted successfully.'
@@ -205,8 +214,10 @@ const JobManagement = () => {
   };
 
   const handleStatusChange = async (jobId: string, newStatus: string) => {
+    if (!user?._id) return;
+    
     try {
-      await jobsApi.update(jobId, { status: newStatus });
+      await jobsApi.update(jobId, user._id, { status: newStatus });
       toast({
         title: 'Status Updated',
         description: `Job status changed to ${newStatus}.`
