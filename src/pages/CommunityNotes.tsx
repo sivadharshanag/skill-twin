@@ -120,6 +120,7 @@ const StarRating = ({
 };
 
 export default function CommunityNotes() {
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -177,7 +178,7 @@ export default function CommunityNotes() {
         url = `/api/notes?${params}`;
       }
 
-      const response = await fetch(`http://localhost:3001${url}`, {
+      const response = await fetch(`${API_URL.replace('/api', '')}${url}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
 
@@ -201,7 +202,7 @@ export default function CommunityNotes() {
 
   const fetchCategoryCounts = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/notes/categories');
+      const response = await fetch(`${API_URL}/notes/categories`);
       if (response.ok) {
         const result = await response.json();
         setCategoryCounts(result.data);
@@ -250,7 +251,7 @@ export default function CommunityNotes() {
       formData.append('category', uploadForm.category);
       formData.append('tags', uploadForm.tags);
 
-      const response = await fetch('http://localhost:3001/api/notes/upload', {
+      const response = await fetch(`${API_URL}/notes/upload`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -279,7 +280,7 @@ export default function CommunityNotes() {
   };
 
   const handleDownload = (noteId: string) => {
-    window.open(`http://localhost:3001/api/notes/${noteId}/download`, '_blank');
+    window.open(`${API_URL}/notes/${noteId}/download`, '_blank');
   };
 
   const handleDelete = async (noteId: string) => {
@@ -287,7 +288,7 @@ export default function CommunityNotes() {
 
     try {
       const token = localStorage.getItem('skilltwin_token');
-      const response = await fetch(`http://localhost:3001/api/notes/${noteId}`, {
+      const response = await fetch(`${API_URL}/notes/${noteId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -309,7 +310,7 @@ export default function CommunityNotes() {
         return;
       }
 
-      const response = await fetch(`http://localhost:3001/api/notes/${noteId}/rate`, {
+      const response = await fetch(`${API_URL}/notes/${noteId}/rate`, {
         method: 'POST',
         headers: { 
           Authorization: `Bearer ${token}`,

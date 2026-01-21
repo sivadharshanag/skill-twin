@@ -97,7 +97,7 @@ export const ResumeUpload = ({ onAnalysisComplete }: ResumeUploadProps) => {
       // Step 2: Analyze resume
       setUploadStatus('analyzing');
 
-      const analyzeResponse = await fetch('http://localhost:3001/api/resume/analyze', {
+      const analyzeResponse = await fetch(`${API_URL}/resume/analyze`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
