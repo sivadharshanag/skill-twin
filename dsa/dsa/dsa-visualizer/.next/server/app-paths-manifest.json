@@ -1,0 +1,17 @@
+{
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/page": "app/page.js",
+  "/(app)/visualizer/avl-tree/page": "app/(app)/visualizer/avl-tree/page.js",
+  "/(app)/visualizer/page": "app/(app)/visualizer/page.js",
+  "/(app)/visualizer/heap/page": "app/(app)/visualizer/heap/page.js",
+  "/(app)/visualizer/linked-list/page": "app/(app)/visualizer/linked-list/page.js",
+  "/(app)/visualizer/polynomial/page": "app/(app)/visualizer/polynomial/page.js",
+  "/(app)/visualizer/queue/page": "app/(app)/visualizer/queue/page.js",
+  "/(app)/visualizer/queue-applications/page": "app/(app)/visualizer/queue-applications/page.js",
+  "/(app)/visualizer/huffman/page": "app/(app)/visualizer/huffman/page.js",
+  "/(app)/visualizer/binary-tree/page": "app/(app)/visualizer/binary-tree/page.js",
+  "/(app)/visualizer/stack-applications/page": "app/(app)/visualizer/stack-applications/page.js",
+  "/(app)/visualizer/stack/page": "app/(app)/visualizer/stack/page.js",
+  "/(app)/visualizer/dijkstra/page": "app/(app)/visualizer/dijkstra/page.js"
+}

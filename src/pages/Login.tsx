@@ -6,31 +6,33 @@ import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  GraduationCap, 
-  Briefcase, 
-  Zap, 
-  ArrowRight, 
-  Mail, 
-  Lock, 
+import {
+  GraduationCap,
+  Briefcase,
+  Zap,
+  ArrowRight,
+  Mail,
+  Lock,
   User,
   Loader2,
   Eye,
   EyeOff,
-  Sparkles
+  Sparkles,
+  Github,
+  Chrome
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import * as THREE from "three";
 
 // Animated 3D Sphere Component
-const AnimatedSphere = ({ position, color, speed = 1, distort = 0.4 }: { 
-  position: [number, number, number]; 
+const AnimatedSphere = ({ position, color, speed = 1, distort = 0.4 }: {
+  position: [number, number, number];
   color: string;
   speed?: number;
   distort?: number;
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  
+
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.x = state.clock.elapsedTime * 0.2 * speed;
@@ -59,7 +61,7 @@ const AnimatedSphere = ({ position, color, speed = 1, distort = 0.4 }: {
 const FloatingParticles = () => {
   const particlesRef = useRef<THREE.Points>(null);
   const count = 200;
-  
+
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count * 3; i += 3) {
     positions[i] = (Math.random() - 0.5) * 20;
@@ -102,33 +104,33 @@ const LoginScene = ({ role }: { role: 'student' | 'recruiter' | null }) => {
       <PerspectiveCamera makeDefault position={[0, 0, 8]} />
       <Environment preset="night" />
       <Stars radius={100} depth={50} count={2000} factor={4} saturation={0} fade speed={1} />
-      
+
       <ambientLight intensity={0.3} />
       <directionalLight position={[10, 10, 5]} intensity={1} />
       <pointLight position={[-10, -10, -5]} intensity={0.5} color="#60a5fa" />
-      
+
       <FloatingParticles />
-      
+
       {/* Main decorative spheres */}
-      <AnimatedSphere 
-        position={[-4, 2, -3]} 
-        color={role === 'student' ? "#3b82f6" : role === 'recruiter' ? "#8b5cf6" : "#60a5fa"} 
+      <AnimatedSphere
+        position={[-4, 2, -3]}
+        color={role === 'student' ? "#3b82f6" : role === 'recruiter' ? "#8b5cf6" : "#60a5fa"}
         speed={0.8}
         distort={0.5}
       />
-      <AnimatedSphere 
-        position={[4, -2, -2]} 
+      <AnimatedSphere
+        position={[4, -2, -2]}
         color={role === 'student' ? "#06b6d4" : role === 'recruiter' ? "#ec4899" : "#34d399"}
         speed={1.2}
         distort={0.3}
       />
-      <AnimatedSphere 
-        position={[0, 3, -5]} 
+      <AnimatedSphere
+        position={[0, 3, -5]}
         color="#f59e0b"
         speed={0.5}
         distort={0.6}
       />
-      
+
       {/* Small accent spheres */}
       <Float speed={3} floatIntensity={3}>
         <mesh position={[-3, -3, -4]}>
@@ -136,7 +138,7 @@ const LoginScene = ({ role }: { role: 'student' | 'recruiter' | null }) => {
           <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={0.5} />
         </mesh>
       </Float>
-      
+
       <Float speed={4} floatIntensity={2}>
         <mesh position={[3, 3, -3]}>
           <sphereGeometry args={[0.2, 32, 32]} />
@@ -150,7 +152,9 @@ const LoginScene = ({ role }: { role: 'student' | 'recruiter' | null }) => {
 const Login = () => {
   const navigate = useNavigate();
   const { login, signup, isLoading } = useAuth();
-  
+
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+
   const [selectedRole, setSelectedRole] = useState<'student' | 'recruiter' | null>(null);
   const [isSignup, setIsSignup] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -197,6 +201,12 @@ const Login = () => {
     }
   };
 
+  const startOAuth = (provider: 'google' | 'github') => {
+    if (selectedRole !== 'student') return;
+    const url = `${API_URL}/auth/oauth/${provider}/start?redirect=${encodeURIComponent('/')}`;
+    window.location.href = url;
+  };
+
   return (
     <div className="min-h-screen w-full relative overflow-hidden bg-background">
       {/* 3D Background */}
@@ -232,8 +242,8 @@ const Login = () => {
                 {isSignup ? 'Create Account' : 'Welcome Back'}
               </h2>
               <p className="text-muted-foreground">
-                {selectedRole 
-                  ? `Continue as a ${selectedRole}` 
+                {selectedRole
+                  ? `Continue as a ${selectedRole}`
                   : 'Select your role to continue'}
               </p>
             </div>
@@ -254,7 +264,7 @@ const Login = () => {
                   "absolute inset-0 bg-gradient-to-br from-blue-500/20 to-cyan-500/20 opacity-0 transition-opacity duration-300",
                   selectedRole === 'student' && "opacity-100"
                 )} />
-                
+
                 <div className="relative z-10 flex flex-col items-center gap-3">
                   <div className={cn(
                     "w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300",
@@ -269,7 +279,7 @@ const Login = () => {
                     Track skills & get job-ready
                   </span>
                 </div>
-                
+
                 {selectedRole === 'student' && (
                   <div className="absolute top-2 right-2">
                     <Sparkles className="w-4 h-4 text-primary animate-pulse" />
@@ -291,7 +301,7 @@ const Login = () => {
                   "absolute inset-0 bg-gradient-to-br from-purple-500/20 to-pink-500/20 opacity-0 transition-opacity duration-300",
                   selectedRole === 'recruiter' && "opacity-100"
                 )} />
-                
+
                 <div className="relative z-10 flex flex-col items-center gap-3">
                   <div className={cn(
                     "w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300",
@@ -306,7 +316,7 @@ const Login = () => {
                     Find verified talent
                   </span>
                 </div>
-                
+
                 {selectedRole === 'recruiter' && (
                   <div className="absolute top-2 right-2">
                     <Sparkles className="w-4 h-4 text-purple-500 animate-pulse" />
@@ -317,6 +327,38 @@ const Login = () => {
 
             {/* Login Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Student-only OAuth */}
+              {selectedRole === 'student' && (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => startOAuth('google')}
+                    disabled={isLoading}
+                    className="w-full h-12"
+                  >
+                    <Chrome className="w-5 h-5 mr-2" />
+                    Continue with Google
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => startOAuth('github')}
+                    disabled={isLoading}
+                    className="w-full h-12"
+                  >
+                    <Github className="w-5 h-5 mr-2" />
+                    Continue with GitHub
+                  </Button>
+
+                  <div className="flex items-center gap-3">
+                    <div className="h-px flex-1 bg-border/60" />
+                    <span className="text-xs text-muted-foreground">or</span>
+                    <div className="h-px flex-1 bg-border/60" />
+                  </div>
+                </div>
+              )}
+
               {isSignup && (
                 <div className="space-y-2">
                   <Label htmlFor="name" className="text-sm font-medium">Full Name</Label>

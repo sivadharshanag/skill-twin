@@ -23,6 +23,7 @@ const PageLoader = () => (
 // Critical pages (loaded immediately)
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
+import OAuthCallback from "./pages/OAuthCallback";
 
 // Student Pages (lazy loaded)
 const Overview = lazy(() => import("./pages/Overview"));
@@ -72,7 +73,7 @@ const queryClient = new QueryClient({
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading } = useAuth();
-  
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -80,18 +81,18 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  
+
   return <>{children}</>;
 };
 
 // Student-only Route - redirect recruiters to their dashboard
 const StudentRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading, user } = useAuth();
-  
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -99,15 +100,15 @@ const StudentRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  
+
   if (user?.role === 'recruiter') {
     return <Navigate to="/recruiter" replace />;
   }
-  
+
   // Redirect to onboarding if not completed (except for onboarding and profile pages)
   if (user?.role === 'student' && !user?.onboarding?.completed) {
     const allowedPaths = ['/onboarding', '/profile'];
@@ -115,14 +116,14 @@ const StudentRoute = ({ children }: { children: React.ReactNode }) => {
       return <Navigate to="/onboarding" replace />;
     }
   }
-  
+
   return <>{children}</>;
 };
 
 // Recruiter-only Route - redirect students to their dashboard
 const RecruiterRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading, user } = useAuth();
-  
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -130,22 +131,22 @@ const RecruiterRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  
+
   if (user?.role !== 'recruiter') {
     return <Navigate to="/" replace />;
   }
-  
+
   return <>{children}</>;
 };
 
 // Public Route - redirect to appropriate dashboard if already logged in
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading, user } = useAuth();
-  
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -153,7 +154,7 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (isAuthenticated) {
     // Redirect based on role
     if (user?.role === 'recruiter') {
@@ -165,7 +166,7 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
     }
     return <Navigate to="/" replace />;
   }
-  
+
   return <>{children}</>;
 };
 
@@ -174,10 +175,13 @@ const AppRoutes = () => (
     <Routes>
       {/* Public Route */}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-      
+
+      {/* OAuth callback (student sign-in) */}
+      <Route path="/auth/callback" element={<OAuthCallback />} />
+
       {/* Onboarding - accessible without completion */}
       <Route path="/onboarding" element={<ProtectedRoute><Suspense fallback={<PageLoader />}><Onboarding /></Suspense></ProtectedRoute>} />
-      
+
       {/* Student Routes */}
       <Route path="/" element={<StudentRoute><Suspense fallback={<PageLoader />}><Overview /></Suspense></StudentRoute>} />
       <Route path="/overview" element={<StudentRoute><Suspense fallback={<PageLoader />}><Overview /></Suspense></StudentRoute>} />
@@ -195,7 +199,7 @@ const AppRoutes = () => (
       <Route path="/resume-templates" element={<StudentRoute><Suspense fallback={<PageLoader />}><ResumeTemplates /></Suspense></StudentRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Suspense fallback={<PageLoader />}><Profile /></Suspense></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Suspense fallback={<PageLoader />}><Settings /></Suspense></ProtectedRoute>} />
-      
+
       {/* Cognitive Lab Routes */}
       <Route path="/cognitive" element={<StudentRoute><Suspense fallback={<PageLoader />}><CognitiveLab /></Suspense></StudentRoute>} />
       <Route path="/cognitive/practice" element={<StudentRoute><Suspense fallback={<PageLoader />}><CognitivePractice /></Suspense></StudentRoute>} />
@@ -204,13 +208,13 @@ const AppRoutes = () => (
       <Route path="/cognitive/pressure" element={<StudentRoute><Suspense fallback={<PageLoader />}><PressureEmulator /></Suspense></StudentRoute>} />
       <Route path="/simulations/interview" element={<StudentRoute><Suspense fallback={<PageLoader />}><InterviewSimulator /></Suspense></StudentRoute>} />
       <Route path="/simulations/replay/:sessionId" element={<StudentRoute><Suspense fallback={<PageLoader />}><InterviewReplay /></Suspense></StudentRoute>} />
-      
+
       {/* Recruiter Routes */}
       <Route path="/recruiter" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><RecruiterDashboard /></Suspense></RecruiterRoute>} />
       <Route path="/recruiter/jobs" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><JobManagement /></Suspense></RecruiterRoute>} />
       <Route path="/recruiter/applications" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><ApplicationsReview /></Suspense></RecruiterRoute>} />
       <Route path="/recruiter/profile" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><RecruiterProfilePage /></Suspense></RecruiterRoute>} />
-      
+
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>

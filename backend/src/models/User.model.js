@@ -54,6 +54,19 @@ const userSchema = new mongoose.Schema({
     required: true,
     select: false // Don't return password in queries by default
   },
+
+  // OAuth providers (students only)
+  oauth: {
+    google: {
+      id: { type: String, default: '' },
+      email: { type: String, default: '' },
+      picture: { type: String, default: '' }
+    },
+    github: {
+      id: { type: String, default: '' },
+      username: { type: String, default: '' }
+    }
+  },
   avatar: {
     type: String,
     default: 'AS'
@@ -63,7 +76,7 @@ const userSchema = new mongoose.Schema({
     enum: ['student', 'recruiter'],
     default: 'student'
   },
-  
+
   // Profile details
   bio: {
     type: String,
@@ -85,18 +98,18 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  
+
   // Skills (array of skill names for quick access)
   skills: [{
     type: String
   }],
-  
+
   // Experience, Projects, Education, Certifications
   experiences: [experienceSchema],
   projects: [projectSchema],
   education: educationSchema,
   certifications: [certificationSchema],
-  
+
   // Resume and integrations
   resumePath: {
     type: String,
@@ -194,34 +207,34 @@ const userSchema = new mongoose.Schema({
   onboarding: {
     completed: { type: Boolean, default: false },
     currentStep: { type: Number, default: 0 },
-    
+
     // Step 1: Career Goals
     targetRole: { type: String, default: '' },
     experienceLevel: { type: String, enum: ['beginner', 'intermediate', 'advanced'], default: 'beginner' },
     targetTimeline: { type: String, enum: ['3months', '6months', '1year'], default: '6months' },
     targetDate: { type: Date },
-    
+
     // Step 2: Current Skills (handled separately in skills array)
     resumeUploaded: { type: Boolean, default: false },
     githubConnected: { type: Boolean, default: false },
-    
+
     // Step 3: Learning Availability
     hoursPerDay: { type: Number, default: 2 },
     availableDays: [{ type: String, enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }],
     preferredTime: { type: String, enum: ['morning', 'afternoon', 'evening', 'night'], default: 'evening' },
     unavailableDates: [{ type: Date }],
-    
+
     // Step 4: Learning Preferences
     learningStyle: { type: String, enum: ['video', 'reading', 'projects', 'mixed'], default: 'mixed' },
     focusArea: { type: String, enum: ['interview', 'projects', 'learning', 'all'], default: 'all' },
     difficultyProgression: { type: String, enum: ['gradual', 'balanced', 'challenging'], default: 'balanced' },
-    
+
     // Step 5: Additional Goals
     additionalSkills: [{ type: String }],
     targetCertifications: [{ type: String }],
     openToFreelancing: { type: Boolean, default: false }
   },
-  
+
   // Learning Tracks
   learningTracks: {
     goalTrack: {
@@ -237,7 +250,7 @@ const userSchema = new mongoose.Schema({
       currentFocus: { type: String, default: '' }
     }
   },
-  
+
   // Email Preferences
   emailPreferences: {
     dailyReminder: { type: Boolean, default: true },
@@ -251,7 +264,7 @@ const userSchema = new mongoose.Schema({
     motivationalEmails: { type: Boolean, default: true },
     frequency: { type: String, enum: ['minimal', 'balanced', 'maximum'], default: 'balanced' }
   },
-  
+
   // Progress Tracking
   weeklyProgress: {
     currentWeek: { type: Number, default: 0 },
@@ -270,7 +283,7 @@ const userSchema = new mongoose.Schema({
     interviewReadinessFactor: { type: Number, default: 50, min: 0, max: 100 },
     lastUpdated: Date
   },
-  
+
   // Overall metrics
   readinessScore: {
     type: Number,

@@ -48,6 +48,7 @@ interface AuthContextType {
   isLoading: boolean;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
+  loginWithToken: (authToken: string) => Promise<void>;
   signup: (name: string, email: string, password: string, role: 'student' | 'recruiter') => Promise<void>;
   logout: () => void;
   verifyToken: () => Promise<boolean>;
@@ -130,6 +131,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const loginWithToken = async (authToken: string) => {
+    setIsLoading(true);
+    try {
+      localStorage.setItem('skilltwin_token', authToken);
+      await verifyTokenAndLoadUser(authToken);
+    } catch (error) {
+      console.error('Token login error:', error);
+      localStorage.removeItem('skilltwin_token');
+      setToken(null);
+      setUser(null);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const signup = async (name: string, email: string, password: string, role: 'student' | 'recruiter') => {
     setIsLoading(true);
     try {
@@ -166,7 +183,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const verifyToken = async (): Promise<boolean> => {
     if (!token) return false;
-    
+
     try {
       const response = await fetch(`${API_BASE_URL}/auth/verify`, {
         method: 'GET',
@@ -210,6 +227,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isLoading,
       token,
       login,
+      loginWithToken,
       signup,
       logout,
       verifyToken,
