@@ -55,13 +55,13 @@ const ApplicationsReview = () => {
   }, [user]);
 
   const fetchData = async () => {
-    if (!user?.id) return;
+    if (!user?._id) return;
     
     try {
       setIsLoading(true);
       const [appsResponse, jobsResponse] = await Promise.all([
-        applicationsApi.getByRecruiter(user.id),
-        jobsApi.getByRecruiter(user.id)
+        applicationsApi.getByRecruiter(user._id),
+        jobsApi.getByRecruiter(user._id)
       ]);
       setApplications(appsResponse || []);
       setJobs(jobsResponse || []);

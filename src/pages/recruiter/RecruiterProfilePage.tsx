@@ -61,23 +61,23 @@ const RecruiterProfile = () => {
   }, [user]);
 
   const fetchProfile = async () => {
-    if (!user?.id) return;
+    if (!user?._id) return;
     
     try {
       setIsLoading(true);
-      const response = await recruiterApi.getProfile(user.id);
+      const response = await recruiterApi.getProfile(user._id);
       if (response) {
         setProfile({
-          companyName: response.companyName || '',
-          companyLogo: response.companyLogo || '',
+          companyName: response.company || '',
+          companyLogo: '',
           companyWebsite: response.companyWebsite || '',
           companyDescription: response.companyDescription || '',
           industry: response.industry || '',
           companySize: response.companySize || '',
-          location: response.location || '',
-          contactEmail: response.contactEmail || user.email || '',
-          contactPhone: response.contactPhone || '',
-          linkedIn: response.linkedIn || '',
+          location: response.companyLocation || '',
+          contactEmail: user.email || '',
+          contactPhone: '',
+          linkedIn: '',
           position: response.position || '',
           department: response.department || ''
         });
@@ -95,11 +95,11 @@ const RecruiterProfile = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id) return;
+    if (!user?._id) return;
 
     try {
       setIsSaving(true);
-      await recruiterApi.updateProfile(user.id, profile);
+      await recruiterApi.updateProfile(user._id, profile);
       toast({
         title: 'Profile Updated',
         description: 'Your company profile has been saved successfully.'

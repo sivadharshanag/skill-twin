@@ -70,11 +70,11 @@ const JobManagement = () => {
   }, [jobs, searchQuery, filterStatus]);
 
   const fetchJobs = async () => {
-    if (!user?.id) return;
-    
+    if (!user?._id) return;
+
     try {
       setIsLoading(true);
-      const response = await jobsApi.getByRecruiter(user.id);
+      const response = await jobsApi.getByRecruiter(user._id);
       setJobs(response || []);
     } catch (error: any) {
       console.error('Fetch jobs error:', error);
@@ -145,7 +145,7 @@ const JobManagement = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id) return;
+    if (!user?._id) return;
 
     try {
       setIsSaving(true);
@@ -154,7 +154,7 @@ const JobManagement = () => {
         ...formData,
         requirements: formData.requirements.split('\n').filter(r => r.trim()),
         skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean),
-        recruiterId: user.id
+        recruiterId: user._id
       };
 
       if (editingJob) {

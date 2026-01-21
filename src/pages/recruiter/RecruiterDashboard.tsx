@@ -65,11 +65,11 @@ const RecruiterDashboard = () => {
   }, [user]);
 
   const fetchDashboardData = async () => {
-    if (!user?.id) return;
+    if (!user?._id) return;
     
     try {
       setIsLoading(true);
-      const response = await recruiterApi.getDashboard(user.id);
+      const response = await recruiterApi.getDashboard(user._id);
       if (response) {
         setStats(response.stats);
         setRecentApplications(response.recentApplications || []);
