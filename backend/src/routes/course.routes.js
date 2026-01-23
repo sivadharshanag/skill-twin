@@ -554,7 +554,7 @@ router.put('/enrollments/:enrollmentId/progress', auth, async (req, res) => {
     const enrollment = await CourseEnrollment.findOne({
       _id: req.params.enrollmentId,
       userId: req.user.userId
-    });
+    }).populate('courseId');
     
     if (!enrollment) {
       return res.status(404).json({ success: false, message: 'Enrollment not found' });
@@ -572,12 +572,18 @@ router.put('/enrollments/:enrollmentId/progress', auth, async (req, res) => {
     enrollment.updateProgress();
     
     // Check if completed
+    const wasCompleted = enrollment.status === 'completed';
     if (enrollment.progress === 100) {
       enrollment.status = 'completed';
       enrollment.actualCompletionDate = new Date();
     }
     
     await enrollment.save();
+    
+    // If just completed, add skills to user's skill profile
+    if (enrollment.status === 'completed' && !wasCompleted) {
+      await addCourseSkillsToUser(req.user.userId, enrollment.courseId);
+    }
     
     res.json({
       success: true,
@@ -587,6 +593,122 @@ router.put('/enrollments/:enrollmentId/progress', auth, async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 });
+
+/**
+ * Helper function to add course skills to user's skill profile
+ */
+async function addCourseSkillsToUser(userId, course) {
+  try {
+    const Skill = (await import('../models/Skill.model.js')).default;
+    const User = (await import('../models/User.model.js')).default;
+    
+    // Extract skills from course tags and skillTwinImpact
+    const skillsToAdd = [];
+    
+    // From tags
+    if (course.tags && course.tags.length > 0) {
+      skillsToAdd.push(...course.tags);
+    }
+    
+    // From skillTwinImpact map
+    if (course.skillTwinImpact) {
+      const impactSkills = Object.keys(course.skillTwinImpact.toObject ? course.skillTwinImpact.toObject() : course.skillTwinImpact);
+      skillsToAdd.push(...impactSkills);
+    }
+    
+    // From category
+    if (course.category) {
+      skillsToAdd.push(course.category);
+    }
+    
+    // Remove duplicates and clean up
+    const uniqueSkills = [...new Set(skillsToAdd.map(s => s.toLowerCase().trim()))];
+    
+    console.log(`📚 Adding ${uniqueSkills.length} skills from completed course "${course.title}" to user ${userId}`);
+    
+    // Add each skill if not already exists
+    for (const skillName of uniqueSkills) {
+      const existingSkill = await Skill.findOne({ 
+        userId, 
+        name: { $regex: new RegExp(`^${skillName}$`, 'i') }
+      });
+      
+      if (!existingSkill) {
+        // Create new skill with moderate initial values
+        await Skill.create({
+          userId,
+          name: skillName,
+          category: course.category,
+          mastery: 60, // Course completion = moderate mastery
+          stability: 55,
+          confidence: 65,
+          retention: 60,
+          status: 'developing',
+          lastPracticed: new Date(),
+          practiceCount: 1,
+          practiceHistory: [{
+            date: new Date(),
+            duration: course.estimatedHours * 60, // Convert to minutes
+            scoreImprovement: {
+              mastery: 60,
+              stability: 55,
+              confidence: 65,
+              retention: 60
+            },
+            activityType: 'course_completion'
+          }]
+        });
+        
+        console.log(`✅ Added new skill: ${skillName}`);
+      } else {
+        // Update existing skill - boost scores
+        existingSkill.mastery = Math.min(100, existingSkill.mastery + 15);
+        existingSkill.stability = Math.min(100, existingSkill.stability + 10);
+        existingSkill.confidence = Math.min(100, existingSkill.confidence + 20);
+        existingSkill.retention = Math.min(100, existingSkill.retention + 10);
+        existingSkill.lastPracticed = new Date();
+        existingSkill.practiceCount += 1;
+        existingSkill.status = existingSkill.mastery >= 70 ? 'strong' : 'developing';
+        
+        existingSkill.practiceHistory.push({
+          date: new Date(),
+          duration: course.estimatedHours * 60,
+          scoreImprovement: {
+            mastery: 15,
+            stability: 10,
+            confidence: 20,
+            retention: 10
+          },
+          activityType: 'course_completion'
+        });
+        
+        await existingSkill.save();
+        console.log(`🔥 Boosted existing skill: ${skillName}`);
+      }
+    }
+    
+    // Recalculate user's readiness score
+    const userDoc = await User.findById(userId);
+    if (userDoc) {
+      const allSkills = await Skill.find({ userId });
+      if (allSkills.length > 0) {
+        const totalScore = allSkills.reduce((sum, skill) => {
+          return sum + (skill.mastery * 0.4 + skill.stability * 0.3 + skill.confidence * 0.2 + skill.retention * 0.1);
+        }, 0);
+        
+        userDoc.readinessScore = Math.round(totalScore / allSkills.length);
+        userDoc.riskLevel = userDoc.readinessScore >= 70 ? 'low' : userDoc.readinessScore >= 50 ? 'medium' : 'high';
+        await userDoc.save();
+        
+        console.log(`📊 Updated user readiness: ${userDoc.readinessScore}%`);
+      }
+    }
+    
+  } catch (error) {
+    console.error('Error adding course skills to user:', error);
+    // Don't throw - let the course completion succeed even if skill addition fails
+  }
+}
 
 /**
  * @route   POST /api/courses/seed

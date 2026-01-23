@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { AIInsight } from "@/components/shared/AIInsight";
 import { ProgressBar } from "@/components/shared/ProgressBar";
@@ -40,6 +41,7 @@ interface JobWithReadiness extends Job {
 }
 
 const Opportunities = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { skills } = useSkillTwin();
   const { toast } = useToast();
@@ -213,8 +215,20 @@ const Opportunities = () => {
   const fetchAppliedJobs = async () => {
     if (!user?._id) return;
     try {
+      console.log('Fetching applied jobs for user:', user._id);
       const applications = await applicationsApi.getByStudent(user._id);
-      const appliedIds = new Set((applications || []).map((a: any) => a.jobId));
+      console.log('Fetched applications:', applications);
+      
+      // Handle both string IDs and populated job objects
+      const appliedIds = new Set(
+        (applications || []).map((a: any) => {
+          // jobId might be a string or an object with _id
+          const jobId = typeof a.jobId === 'string' ? a.jobId : a.jobId?._id;
+          return jobId;
+        }).filter(Boolean)
+      );
+      
+      console.log('Applied job IDs:', Array.from(appliedIds));
       setAppliedJobs(appliedIds);
     } catch (error) {
       console.error('Fetch applications error:', error);
@@ -309,6 +323,22 @@ const Opportunities = () => {
     setIsApplyDialogOpen(true);
   };
 
+  const handleImproveFirst = (job: JobWithReadiness) => {
+    // Navigate to roadmap page with job details
+    navigate('/roadmap', { 
+      state: { 
+        focusSkills: job.skillGaps,
+        targetRole: job.title,
+        fromOpportunity: true
+      }
+    });
+    
+    toast({
+      title: "Let's Improve Your Skills!",
+      description: `Focus on ${job.skillGaps.slice(0, 2).join(' and ')} to increase your readiness for ${job.title}.`,
+    });
+  };
+
   const handleSubmitApplication = async () => {
     if (!user?._id || !selectedJob) {
       console.error('Missing required data:', { user: !!user, userId: user?._id, selectedJob: !!selectedJob });
@@ -371,14 +401,21 @@ const Opportunities = () => {
 
       console.log('Application payload:', payload);
 
-      await applicationsApi.apply(payload);
+      const result = await applicationsApi.apply(payload);
+      
+      console.log('Application submitted successfully:', result);
 
       toast({
         title: "Application Submitted!",
         description: `Your application for ${selectedJob.title} at ${selectedJob.company?.name} has been sent.`,
       });
 
+      // Add to applied jobs immediately
       setAppliedJobs(prev => new Set([...prev, selectedJob._id!]));
+      
+      // Refresh applied jobs from server to confirm
+      await fetchAppliedJobs();
+      
       setIsApplyDialogOpen(false);
       setCoverLetter('');
       setSelectedJob(null);
@@ -654,6 +691,7 @@ const Opportunities = () => {
                     <Button 
                       variant="outline" 
                       className="w-full text-sm"
+                      onClick={() => handleImproveFirst(job)}
                     >
                       Improve First
                     </Button>

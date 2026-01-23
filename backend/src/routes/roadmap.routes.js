@@ -107,6 +107,11 @@ router.post('/complete-task/:userId/:weekNumber/:taskId', async (req, res) => {
       skillId: skill?._id
     });
     
+    // Update or create skill for the completed task
+    if (task.skillName) {
+      await updateSkillFromTask(req.params.userId, task.skillName, durationMinutes);
+    }
+    
     // Sync with course enrollment if this is a course task
     if (task.title.includes(' - ')) {
       try {
@@ -408,6 +413,91 @@ async function generateFallbackRoadmap(userId, targetRole, skills) {
   });
   
   return roadmap;
+}
+
+/**
+ * Helper function to update skill when task is completed
+ */
+async function updateSkillFromTask(userId, skillName, durationMinutes) {
+  try {
+    // Find or create the skill
+    let skill = await Skill.findOne({ 
+      userId, 
+      name: { $regex: new RegExp(`^${skillName}$`, 'i') }
+    });
+    
+    if (!skill) {
+      // Create new skill with initial values
+      skill = await Skill.create({
+        userId,
+        name: skillName,
+        mastery: 40,
+        stability: 35,
+        confidence: 45,
+        retention: 40,
+        status: 'developing',
+        lastPracticed: new Date(),
+        practiceCount: 1,
+        practiceHistory: [{
+          date: new Date(),
+          duration: durationMinutes,
+          scoreImprovement: {
+            mastery: 40,
+            stability: 35,
+            confidence: 45,
+            retention: 40
+          },
+          activityType: 'roadmap_task'
+        }]
+      });
+      
+      console.log(`✅ Created skill from roadmap task: ${skillName}`);
+    } else {
+      // Update existing skill - small incremental boost
+      skill.mastery = Math.min(100, skill.mastery + 8);
+      skill.stability = Math.min(100, skill.stability + 5);
+      skill.confidence = Math.min(100, skill.confidence + 10);
+      skill.retention = Math.min(100, skill.retention + 5);
+      skill.lastPracticed = new Date();
+      skill.practiceCount += 1;
+      skill.status = skill.mastery >= 70 ? 'strong' : skill.mastery >= 50 ? 'developing' : 'weak';
+      
+      skill.practiceHistory.push({
+        date: new Date(),
+        duration: durationMinutes,
+        scoreImprovement: {
+          mastery: 8,
+          stability: 5,
+          confidence: 10,
+          retention: 5
+        },
+        activityType: 'roadmap_task'
+      });
+      
+      await skill.save();
+      console.log(`🔥 Boosted skill from roadmap task: ${skillName} (Mastery: ${skill.mastery}%)`);
+    }
+    
+    // Recalculate user readiness
+    const user = await User.findById(userId);
+    if (user) {
+      const allSkills = await Skill.find({ userId });
+      if (allSkills.length > 0) {
+        const totalScore = allSkills.reduce((sum, s) => {
+          return sum + (s.mastery * 0.4 + s.stability * 0.3 + s.confidence * 0.2 + s.retention * 0.1);
+        }, 0);
+        
+        user.readinessScore = Math.round(totalScore / allSkills.length);
+        user.riskLevel = user.readinessScore >= 70 ? 'low' : user.readinessScore >= 50 ? 'medium' : 'high';
+        await user.save();
+      }
+    }
+    
+    return skill;
+  } catch (error) {
+    console.error('Error updating skill from task:', error);
+    throw error;
+  }
 }
 
 export default router;

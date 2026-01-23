@@ -155,7 +155,9 @@ router.post('/apply', async (req, res) => {
       appliedAt: new Date()
     });
 
+    console.log('💾 Saving application to database...');
     await application.save();
+    console.log('✅ Application saved successfully:', application._id);
 
     // Update job applicant count
     await Job.findByIdAndUpdate(jobId, { $inc: { applicantCount: 1 } });
@@ -168,23 +170,28 @@ router.post('/apply', async (req, res) => {
       // Don't fail the application if email fails
     }
 
+    console.log('🎉 Application process completed successfully');
     res.status(201).json(application);
   } catch (error) {
-    console.error('Apply error:', error);
-    res.status(500).json({ error: 'Failed to submit application' });
+    console.error('❌ Apply error:', error);
+    console.error('Error stack:', error.stack);
+    res.status(500).json({ error: error.message || 'Failed to submit application' });
   }
 });
 
 // Get applications for a student
 router.get('/student/:applicantId', async (req, res) => {
   try {
+    console.log('📋 Fetching applications for student:', req.params.applicantId);
+    
     const applications = await Application.find({ applicantId: req.params.applicantId })
       .populate('jobId')
       .sort({ appliedAt: -1 });
 
+    console.log(`✅ Found ${applications.length} applications for student`);
     res.json(applications);
   } catch (error) {
-    console.error('Get student applications error:', error);
+    console.error('❌ Get student applications error:', error);
     res.status(500).json({ error: 'Failed to fetch applications' });
   }
 });
