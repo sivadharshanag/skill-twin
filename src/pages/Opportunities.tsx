@@ -65,6 +65,57 @@ const Opportunities = () => {
     filterJobs();
   }, [jobs, searchQuery, filterType, filterRisk]);
 
+  // Normalize skill names for better matching
+  const normalizeSkill = (skill: string): string => {
+    return skill
+      .toLowerCase()
+      .trim()
+      .replace(/[.\-_]/g, '') // Remove dots, hyphens, underscores
+      .replace(/\s+/g, '') // Remove all whitespace
+      .replace(/js$/, 'javascript') // ReactJS -> reactjavascript
+      .replace(/^node$/, 'nodejs')
+      .replace(/^react$/, 'reactjs')
+      .replace(/^vue$/, 'vuejs')
+      .replace(/^next$/, 'nextjs')
+      .replace(/s$/, ''); // Remove plural 's'
+  };
+
+  // Check if two skills match using fuzzy logic
+  const skillsMatch = (userSkill: string, jobSkill: string): boolean => {
+    const normalizedUser = normalizeSkill(userSkill);
+    const normalizedJob = normalizeSkill(jobSkill);
+    
+    // Exact match after normalization
+    if (normalizedUser === normalizedJob) return true;
+    
+    // One contains the other (e.g., "React" matches "React Native")
+    if (normalizedUser.includes(normalizedJob) || normalizedJob.includes(normalizedUser)) return true;
+    
+    // Check common synonyms
+    const synonyms: Record<string, string[]> = {
+      'javascript': ['js', 'ecmascript', 'es6', 'es2015'],
+      'typescript': ['ts'],
+      'nodejs': ['node', 'nodej', 'express'],
+      'reactjs': ['react', 'reactnative'],
+      'python': ['py', 'python3'],
+      'csharp': ['c#', 'dotnet', '.net'],
+      'cpp': ['c++', 'cplusplus'],
+      'database': ['db', 'sql', 'nosql'],
+      'aws': ['amazon web services', 'cloud'],
+      'kubernetes': ['k8s', 'k8'],
+      'docker': ['container', 'containerization'],
+    };
+    
+    for (const [key, values] of Object.entries(synonyms)) {
+      const allVariants = [key, ...values];
+      if (allVariants.includes(normalizedUser) && allVariants.includes(normalizedJob)) {
+        return true;
+      }
+    }
+    
+    return false;
+  };
+
   const fetchJobs = async () => {
     try {
       setIsLoading(true);
@@ -74,8 +125,8 @@ const Opportunities = () => {
       const userSkills = skills?.map(s => s.name) || [];
       const enhancedJobs: JobWithReadiness[] = (response || []).map((job: Job) => {
         const jobSkills = job.requiredSkills || job.skills || [];
-        const matchingSkills = jobSkills.filter(skill => 
-          userSkills.some(us => us.toLowerCase().includes(skill.toLowerCase()))
+        const matchingSkills = jobSkills.filter(jobSkill => 
+          userSkills.some(userSkill => skillsMatch(userSkill, jobSkill))
         );
         const readiness = jobSkills.length > 0 
           ? Math.round((matchingSkills.length / jobSkills.length) * 100) 
@@ -86,8 +137,8 @@ const Opportunities = () => {
           riskPercentage <= 30 ? "low" : 
           riskPercentage <= 50 ? "medium" : "high";
         
-        const skillGaps = jobSkills.filter(skill => 
-          !userSkills.some(us => us.toLowerCase().includes(skill.toLowerCase()))
+        const skillGaps = jobSkills.filter(jobSkill => 
+          !userSkills.some(userSkill => skillsMatch(userSkill, jobSkill))
         );
         
         // Normalize company to object format
