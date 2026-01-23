@@ -310,17 +310,68 @@ const Opportunities = () => {
   };
 
   const handleSubmitApplication = async () => {
-    if (!user?._id || !selectedJob) return;
+    if (!user?._id || !selectedJob) {
+      console.error('Missing required data:', { user: !!user, userId: user?._id, selectedJob: !!selectedJob });
+      return;
+    }
+
+    // Validate required data
+    if (!selectedJob._id) {
+      toast({
+        title: "Application Error",
+        description: "Job ID is missing. Please try refreshing the page.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate MongoDB ObjectID format (24 hex characters)
+    const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
+    
+    if (!isValidObjectId(user._id)) {
+      console.error('Invalid user ID format:', user._id);
+      toast({
+        title: "Account Error",
+        description: "Your account ID is invalid. Please logout and login again.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!isValidObjectId(selectedJob._id)) {
+      console.error('Invalid job ID format:', selectedJob._id);
+      toast({
+        title: "Job Error",
+        description: "This job ID is invalid. Please try refreshing the page.",
+        variant: "destructive"
+      });
+      return;
+    }
 
     try {
       setIsApplying(true);
-      await applicationsApi.apply({
-        jobId: selectedJob._id!,
+      
+      console.log('Submitting application:', {
+        jobId: selectedJob._id,
+        applicantId: user._id,
+        applicantName: user.name,
+        applicantEmail: user.email,
+        hasJob: !!selectedJob,
+        hasUser: !!user
+      });
+
+      const payload = {
+        jobId: selectedJob._id,
+        applicantId: user._id,
         studentId: user._id,
-        coverLetter,
+        coverLetter: coverLetter || '',
         applicantName: user.name,
         applicantEmail: user.email
-      });
+      };
+
+      console.log('Application payload:', payload);
+
+      await applicationsApi.apply(payload);
 
       toast({
         title: "Application Submitted!",
@@ -332,9 +383,16 @@ const Opportunities = () => {
       setCoverLetter('');
       setSelectedJob(null);
     } catch (error: any) {
+      console.error('Application submission error:', error);
+      console.error('Error details:', {
+        message: error.message,
+        response: error.response,
+        stack: error.stack
+      });
+      
       toast({
         title: "Application Failed",
-        description: error.message || "Failed to submit application. Please try again.",
+        description: error.message || error.error || "Failed to submit application. Please try again.",
         variant: "destructive"
       });
     } finally {

@@ -293,14 +293,28 @@ export interface SkillStats {
 
 // Helper function for API calls
 export async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, options);
+  try {
+    const response = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, options);
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-    throw new Error(error.error || `API Error: ${response.status}`);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Unknown error' }));
+      throw new Error(error.error || error.message || `API Error: ${response.status}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    // Re-throw with better error message extraction
+    if (error.message) {
+      throw error;
+    }
+    if (error.response?.data?.error) {
+      throw new Error(error.response.data.error);
+    }
+    if (error.response?.data?.message) {
+      throw new Error(error.response.data.message);
+    }
+    throw new Error('An unexpected error occurred');
   }
-
-  return response.json();
 }
 
 // User API

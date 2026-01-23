@@ -12,14 +12,35 @@ const router = express.Router();
 // Apply for a job (student)
 router.post('/apply', async (req, res) => {
   try {
+    console.log('📩 Application request received:', {
+      body: req.body,
+      hasApplicantId: !!req.body.applicantId,
+      hasStudentId: !!req.body.studentId,
+      hasJobId: !!req.body.jobId
+    });
+
     const { applicantId, jobId, coverLetter, applicantProfile, studentId, applicantName, applicantEmail } = req.body;
     
     // Use studentId if applicantId is not provided (for backwards compatibility)
     const finalApplicantId = applicantId || studentId;
 
     if (!finalApplicantId || !jobId) {
+      console.error('❌ Missing required fields:', { finalApplicantId, jobId });
       return res.status(400).json({ error: 'applicantId and jobId are required' });
     }
+    
+    // Validate ObjectID format
+    const isValidObjectId = (id) => /^[0-9a-fA-F]{24}$/.test(id);
+    if (!isValidObjectId(finalApplicantId)) {
+      console.error('❌ Invalid applicantId format:', finalApplicantId);
+      return res.status(400).json({ error: 'Invalid applicant ID format' });
+    }
+    if (!isValidObjectId(jobId)) {
+      console.error('❌ Invalid jobId format:', jobId);
+      return res.status(400).json({ error: 'Invalid job ID format' });
+    }
+    
+    console.log('✅ Validation passed, checking for existing application...');
     
     // Check if already applied
     const existingApplication = await Application.findOne({
@@ -28,18 +49,25 @@ router.post('/apply', async (req, res) => {
     });
     
     if (existingApplication) {
+      console.log('⚠️ Already applied to this job');
       return res.status(400).json({ error: 'Already applied to this job' });
     }
+    
+    console.log('✅ No existing application, fetching job...');
     
     // Get job details
     const job = await Job.findById(jobId);
     if (!job) {
+      console.error('❌ Job not found:', jobId);
       return res.status(404).json({ error: 'Job not found' });
     }
     
     if (job.status !== 'active') {
+      console.log('⚠️ Job not active:', job.status);
       return res.status(400).json({ error: 'Job is no longer accepting applications' });
     }
+
+    console.log('✅ Job found and active, fetching candidate...');
 
     // Get candidate user data for enhanced scoring
     const candidate = await User.findById(finalApplicantId);
