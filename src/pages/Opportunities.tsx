@@ -59,7 +59,7 @@ const Opportunities = () => {
   useEffect(() => {
     fetchJobs();
     fetchAppliedJobs();
-  }, [user]);
+  }, [user, skills]);
 
   useEffect(() => {
     filterJobs();
@@ -91,19 +91,44 @@ const Opportunities = () => {
     // One contains the other (e.g., "React" matches "React Native")
     if (normalizedUser.includes(normalizedJob) || normalizedJob.includes(normalizedUser)) return true;
     
-    // Check common synonyms
+    // Check common synonyms - expanded dictionary for modern tech stack
     const synonyms: Record<string, string[]> = {
-      'javascript': ['js', 'ecmascript', 'es6', 'es2015'],
-      'typescript': ['ts'],
-      'nodejs': ['node', 'nodej', 'express'],
-      'reactjs': ['react', 'reactnative'],
-      'python': ['py', 'python3'],
-      'csharp': ['c#', 'dotnet', '.net'],
-      'cpp': ['c++', 'cplusplus'],
-      'database': ['db', 'sql', 'nosql'],
-      'aws': ['amazon web services', 'cloud'],
-      'kubernetes': ['k8s', 'k8'],
-      'docker': ['container', 'containerization'],
+      'javascript': ['js', 'ecmascript', 'es6', 'es2015', 'es2020', 'es2021', 'vanilla js', 'vanillajs'],
+      'typescript': ['ts', 'tsc'],
+      'nodejs': ['node', 'nodej', 'express', 'expressjs', 'nestjs', 'nest'],
+      'reactjs': ['react', 'reactnative', 'react native', 'reactdom', 'jsx'],
+      'nextjs': ['next', 'next.js', 'vercel'],
+      'vuejs': ['vue', 'vue3', 'vuex', 'nuxt', 'nuxtjs'],
+      'angular': ['angularjs', 'ng', 'rxjs'],
+      'python': ['py', 'python3', 'python2', 'django', 'flask', 'fastapi'],
+      'java': ['jdk', 'jvm', 'spring', 'springboot', 'spring boot', 'maven', 'gradle'],
+      'csharp': ['c#', 'dotnet', '.net', 'asp.net', 'aspnet', 'blazor'],
+      'cpp': ['c++', 'cplusplus', 'c plus plus'],
+      'golang': ['go', 'go lang'],
+      'rust': ['rustlang'],
+      'ruby': ['rails', 'ruby on rails', 'ror'],
+      'php': ['laravel', 'symfony', 'wordpress'],
+      'database': ['db', 'sql', 'nosql', 'rdbms'],
+      'mysql': ['mariadb', 'sql server', 'mssql'],
+      'postgresql': ['postgres', 'psql', 'pg'],
+      'mongodb': ['mongo', 'mongoose', 'nosql'],
+      'redis': ['cache', 'caching'],
+      'aws': ['amazon web services', 'ec2', 's3', 'lambda', 'cloudformation'],
+      'azure': ['microsoft azure', 'azure devops'],
+      'gcp': ['google cloud', 'google cloud platform', 'firebase'],
+      'kubernetes': ['k8s', 'k8', 'helm', 'kubectl'],
+      'docker': ['container', 'containerization', 'dockerfile', 'docker compose'],
+      'git': ['github', 'gitlab', 'bitbucket', 'version control'],
+      'cicd': ['ci/cd', 'jenkins', 'github actions', 'circleci', 'travis'],
+      'html': ['html5', 'markup'],
+      'css': ['css3', 'scss', 'sass', 'less', 'tailwind', 'tailwindcss', 'bootstrap'],
+      'machinelearning': ['ml', 'machine learning', 'deep learning', 'ai', 'artificial intelligence'],
+      'tensorflow': ['tf', 'keras', 'pytorch', 'torch'],
+      'datascience': ['data science', 'data analysis', 'pandas', 'numpy', 'scipy'],
+      'graphql': ['apollo', 'hasura'],
+      'restapi': ['rest', 'api', 'rest api', 'restful'],
+      'agile': ['scrum', 'kanban', 'jira', 'sprint'],
+      'testing': ['jest', 'mocha', 'cypress', 'selenium', 'junit', 'pytest', 'unit testing'],
     };
     
     for (const [key, values] of Object.entries(synonyms)) {
@@ -123,14 +148,25 @@ const Opportunities = () => {
       
       // Enhance jobs with AI readiness analysis
       const userSkills = skills?.map(s => s.name) || [];
+      const userSkillCount = userSkills.length;
+      
       const enhancedJobs: JobWithReadiness[] = (response || []).map((job: Job) => {
         const jobSkills = job.requiredSkills || job.skills || [];
         const matchingSkills = jobSkills.filter(jobSkill => 
           userSkills.some(userSkill => skillsMatch(userSkill, jobSkill))
         );
-        const readiness = jobSkills.length > 0 
-          ? Math.round((matchingSkills.length / jobSkills.length) * 100) 
-          : 50;
+        
+        // Calculate readiness dynamically:
+        // - If job has skills listed: calculate match percentage
+        // - If job has no skills but user has skills: assume moderate fit (60%)
+        // - If neither has skills: can't determine (show as 0% with different messaging)
+        let readiness = 0;
+        if (jobSkills.length > 0) {
+          readiness = Math.round((matchingSkills.length / jobSkills.length) * 100);
+        } else if (userSkillCount > 0) {
+          // Job doesn't specify skills - assume moderate fit for users with skills
+          readiness = 60;
+        }
         
         const riskPercentage = 100 - readiness;
         const riskLevel: "low" | "medium" | "high" = 
@@ -150,13 +186,13 @@ const Opportunities = () => {
           ...job,
           company: companyObj,
           skills: jobSkills,
-          type: job.employmentType || job.type || 'Full-time',
+          type: job.employmentType || job.type || 'Not specified',
           readiness,
           riskPercentage,
           riskLevel,
-          insight: generateInsight(readiness, job.title, skillGaps),
+          insight: generateInsight(readiness, job.title, skillGaps, jobSkills.length, userSkillCount),
           skillGaps,
-          riskFactors: generateRiskFactors(riskLevel, skillGaps)
+          riskFactors: generateRiskFactors(riskLevel, skillGaps, jobSkills.length)
         };
       });
       
@@ -207,23 +243,46 @@ const Opportunities = () => {
     setFilteredJobs(filtered);
   };
 
-  const generateInsight = (readiness: number, title: string, gaps: string[]) => {
+  const generateInsight = (readiness: number, title: string, gaps: string[], jobSkillsCount: number, userSkillCount: number) => {
+    // Handle edge cases
+    if (jobSkillsCount === 0) {
+      return `This ${title} position doesn't list specific skill requirements. Review the job description for more details.`;
+    }
+    
+    if (userSkillCount === 0) {
+      return `Complete your skill profile to get personalized readiness insights for this ${title} position.`;
+    }
+    
+    // Standard insights based on readiness
     if (readiness >= 80) {
       return `Excellent match! Your skills align very well with this ${title} position.`;
     } else if (readiness >= 60) {
-      return `Good potential. Consider strengthening ${gaps.slice(0, 2).join(' and ')} to improve your chances.`;
+      const gapText = gaps.length > 0 ? `Consider strengthening ${gaps.slice(0, 2).join(' and ')} to improve your chances.` : 'You have a good foundation for this role.';
+      return `Good potential. ${gapText}`;
+    } else if (readiness >= 40) {
+      const gapText = gaps.length > 0 ? `Focus on building ${gaps.slice(0, 2).join(' and ')}.` : 'Review the required skills.';
+      return `Moderate fit. ${gapText}`;
     } else {
-      return `This role requires skills you're still developing. Focus on ${gaps.slice(0, 2).join(' and ')} first.`;
+      const gapText = gaps.length > 0 ? `Focus on ${gaps.slice(0, 2).join(' and ')} first.` : 'Build your skill profile to match this role.';
+      return `This role requires skills you're still developing. ${gapText}`;
     }
   };
 
-  const generateRiskFactors = (riskLevel: string, gaps: string[]) => {
+  const generateRiskFactors = (riskLevel: string, gaps: string[], jobSkillsCount: number) => {
+    // Handle edge case when job has no listed skills
+    if (jobSkillsCount === 0) {
+      return ["Skills not specified - review job description"];
+    }
+    
     if (riskLevel === "low") {
-      return ["Minor skill gaps easily addressed"];
+      return gaps.length > 0 ? ["Minor skill gaps easily addressed"] : ["Strong skill alignment"];
     } else if (riskLevel === "medium") {
-      return gaps.slice(0, 2).map(g => `Gap in ${g}`);
+      return gaps.length > 0 ? gaps.slice(0, 2).map(g => `Gap in ${g}`) : ["Moderate competition expected"];
     } else {
-      return [...gaps.slice(0, 2).map(g => `Significant gap in ${g}`), "Competitive candidate pool"];
+      const riskItems = gaps.length > 0 
+        ? gaps.slice(0, 2).map(g => `Significant gap in ${g}`) 
+        : ["Limited skill overlap"];
+      return [...riskItems, "Competitive candidate pool"];
     }
   };
 
