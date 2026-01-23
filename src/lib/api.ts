@@ -656,10 +656,10 @@ export const jobsApi = {
 };
 
 export const applicationsApi = {
-  apply: (applicantId: string, jobId: string, coverLetter?: string, applicantProfile?: any) =>
+  apply: (data: { jobId: string; studentId: string; coverLetter?: string; applicantName?: string; applicantEmail?: string; applicantProfile?: any }) =>
     apiCall<Application>('/applications/apply', {
       method: 'POST',
-      body: JSON.stringify({ applicantId, jobId, coverLetter, applicantProfile }),
+      body: JSON.stringify(data),
     }),
   
   getByStudent: (applicantId: string) =>

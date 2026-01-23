@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { useSkillTwin } from "@/context/SkillTwinContext";
 import { useToast } from "@/hooks/use-toast";
 import { jobsApi, applicationsApi, Job } from "@/lib/api";
 
@@ -40,6 +41,7 @@ interface JobWithReadiness extends Job {
 
 const Opportunities = () => {
   const { user } = useAuth();
+  const { skills } = useSkillTwin();
   const { toast } = useToast();
   const [jobs, setJobs] = useState<JobWithReadiness[]>([]);
   const [filteredJobs, setFilteredJobs] = useState<JobWithReadiness[]>([]);
@@ -69,9 +71,9 @@ const Opportunities = () => {
       const response = await jobsApi.getAll();
       
       // Enhance jobs with AI readiness analysis
-      const userSkills = user?.projects?.flatMap(p => p.techStack) || [];
+      const userSkills = skills?.map(s => s.name) || [];
       const enhancedJobs: JobWithReadiness[] = (response || []).map((job: Job) => {
-        const jobSkills = job.skills || [];
+        const jobSkills = job.requiredSkills || job.skills || [];
         const matchingSkills = jobSkills.filter(skill => 
           userSkills.some(us => us.toLowerCase().includes(skill.toLowerCase()))
         );
@@ -88,8 +90,16 @@ const Opportunities = () => {
           !userSkills.some(us => us.toLowerCase().includes(skill.toLowerCase()))
         );
         
+        // Normalize company to object format
+        const companyObj = typeof job.company === 'string' 
+          ? { name: job.company, website: job.companyWebsite || '' }
+          : job.company;
+        
         return {
           ...job,
+          company: companyObj,
+          skills: jobSkills,
+          type: job.employmentType || job.type || 'Full-time',
           readiness,
           riskPercentage,
           riskLevel,
@@ -102,75 +112,21 @@ const Opportunities = () => {
       setJobs(enhancedJobs);
     } catch (error) {
       console.error('Fetch jobs error:', error);
-      // Use mock data for demo
-      setJobs([
-        {
-          _id: "1",
-          title: "Frontend Developer Intern",
-          description: "Join our team to build beautiful user interfaces...",
-          company: { name: "Vercel", logo: "", website: "https://vercel.com" },
-          location: "Remote",
-          type: "Internship",
-          experienceLevel: "Entry Level",
-          salary: { min: 40000, max: 60000, currency: "USD" },
-          skills: ["React", "TypeScript", "CSS", "Node.js"],
-          recruiterId: "r1",
-          status: "open",
-          readiness: 82,
-          riskPercentage: 18,
-          riskLevel: "low",
-          insight: "Strong React and JavaScript skills align well with this role.",
-          skillGaps: ["TypeScript generics could be stronger"],
-          riskFactors: ["Minor gap in advanced TypeScript patterns"],
-        },
-        {
-          _id: "2",
-          title: "Full Stack Engineer Intern",
-          description: "Build scalable payment solutions...",
-          company: { name: "Stripe", logo: "", website: "https://stripe.com" },
-          location: "San Francisco, CA",
-          type: "Internship",
-          experienceLevel: "Entry Level",
-          salary: { min: 50000, max: 70000, currency: "USD" },
-          skills: ["Node.js", "React", "PostgreSQL", "AWS"],
-          recruiterId: "r2",
-          status: "open",
-          readiness: 68,
-          riskPercentage: 42,
-          riskLevel: "medium",
-          insight: "Your frontend skills are solid, but backend experience may be challenged.",
-          skillGaps: ["PostgreSQL", "AWS"],
-          riskFactors: ["Backend-heavy technical assessment"],
-        },
-        {
-          _id: "3",
-          title: "Software Engineer Intern",
-          description: "Work on world-scale infrastructure...",
-          company: { name: "Google", logo: "", website: "https://google.com" },
-          location: "Mountain View, CA",
-          type: "Internship",
-          experienceLevel: "Entry Level",
-          salary: { min: 60000, max: 80000, currency: "USD" },
-          skills: ["Python", "Algorithms", "System Design", "Java"],
-          recruiterId: "r3",
-          status: "open",
-          readiness: 52,
-          riskPercentage: 65,
-          riskLevel: "high",
-          insight: "Rigorous interview process requires strong algorithm skills.",
-          skillGaps: ["Algorithms", "System Design", "Java"],
-          riskFactors: ["Rigorous algorithm rounds", "High competition"],
-        }
-      ]);
+      toast({
+        title: "Failed to Load Jobs",
+        description: "Could not fetch job opportunities. Please try again later.",
+        variant: "destructive"
+      });
+      setJobs([]);
     } finally {
       setIsLoading(false);
     }
   };
 
   const fetchAppliedJobs = async () => {
-    if (!user?.id) return;
+    if (!user?._id) return;
     try {
-      const applications = await applicationsApi.getByStudent(user.id);
+      const applications = await applicationsApi.getByStudent(user._id);
       const appliedIds = new Set((applications || []).map((a: any) => a.jobId));
       setAppliedJobs(appliedIds);
     } catch (error) {
@@ -244,13 +200,13 @@ const Opportunities = () => {
   };
 
   const handleSubmitApplication = async () => {
-    if (!user?.id || !selectedJob) return;
+    if (!user?._id || !selectedJob) return;
 
     try {
       setIsApplying(true);
       await applicationsApi.apply({
         jobId: selectedJob._id!,
-        studentId: user.id,
+        studentId: user._id,
         coverLetter,
         applicantName: user.name,
         applicantEmail: user.email
@@ -276,10 +232,13 @@ const Opportunities = () => {
     }
   };
 
-  const formatSalary = (salary?: { min: number; max: number; currency: string }) => {
-    if (!salary || (!salary.min && !salary.max)) return 'Competitive';
+  const formatSalary = (job: JobWithReadiness) => {
+    const min = job.salary?.min || job.salaryMin;
+    const max = job.salary?.max || job.salaryMax;
+    if (!min && !max) return 'Competitive';
     const format = (n: number) => n >= 1000 ? `$${(n / 1000).toFixed(0)}k` : `$${n}`;
-    return `${format(salary.min)} - ${format(salary.max)}`;
+    if (min && max) return `${format(min)} - ${format(max)}`;
+    return format(min || max || 0);
   };
 
   const lowRiskCount = jobs.filter(j => j.riskLevel === "low").length;
@@ -443,7 +402,7 @@ const Opportunities = () => {
                         </span>
                         <span className="flex items-center gap-1">
                           <DollarSign className="w-4 h-4" />
-                          {formatSalary(job.salary)}
+                          {formatSalary(job)}
                         </span>
                       </div>
                     </div>
