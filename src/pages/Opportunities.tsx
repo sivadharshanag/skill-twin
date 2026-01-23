@@ -18,7 +18,7 @@ import {
   ArrowUpRight, 
   Sparkles, 
   Search,
-  DollarSign,
+  IndianRupee,
   Clock,
   CheckCircle2,
   Loader2,
@@ -346,7 +346,15 @@ const Opportunities = () => {
     const min = job.salary?.min || job.salaryMin;
     const max = job.salary?.max || job.salaryMax;
     if (!min && !max) return 'Competitive';
-    const format = (n: number) => n >= 1000 ? `$${(n / 1000).toFixed(0)}k` : `$${n}`;
+    // Format in Indian Rupees with Lakhs notation (1L = 100,000)
+    const format = (n: number) => {
+      if (n >= 100000) {
+        return `₹${(n / 100000).toFixed(1)}L`;
+      } else if (n >= 1000) {
+        return `₹${(n / 1000).toFixed(0)}K`;
+      }
+      return `₹${n}`;
+    };
     if (min && max) return `${format(min)} - ${format(max)}`;
     return format(min || max || 0);
   };
@@ -511,7 +519,7 @@ const Opportunities = () => {
                           {job.type || 'Full-time'}
                         </span>
                         <span className="flex items-center gap-1">
-                          <DollarSign className="w-4 h-4" />
+                          <IndianRupee className="w-4 h-4" />
                           {formatSalary(job)}
                         </span>
                       </div>
