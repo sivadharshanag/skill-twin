@@ -96,13 +96,13 @@ export async function sendDailyReminder(user, todaysPlan, geminiService) {
     </div>
     
     <div style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL || 'http://localhost:8080'}/overview" class="cta-button">Start Learning Now</a>
+      <a href="https://skill-twin-nu.vercel.app/overview" class="cta-button">Start Learning Now</a>
     </div>
   </div>
   
   <div class="footer">
     <p>You're receiving this because you opted in for daily reminders.</p>
-    <p><a href="${process.env.FRONTEND_URL}/settings?tab=notifications">Update preferences</a></p>
+    <p><a href="https://skill-twin-nu.vercel.app/settings?tab=notifications">Update preferences</a></p>
   </div>
 </body>
 </html>`;
@@ -165,7 +165,7 @@ export async function sendMilestoneEmail(user, achievement) {
     </div>
     
     <p style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL}/overview" class="cta-button">View Your Progress</a>
+      <a href="https://skill-twin-nu.vercel.app/overview" class="cta-button">View Your Progress</a>
     </p>
   </div>
 </body>
@@ -229,7 +229,7 @@ export async function sendSkillDecayWarning(user, decayedSkills) {
     <p>Just 15-20 minutes of practice can help reinforce these skills. Consider adding one to your personal exploration track!</p>
     
     <p style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL}/overview" class="cta-button">Practice Now</a>
+      <a href="https://skill-twin-nu.vercel.app/overview" class="cta-button">Practice Now</a>
     </p>
   </div>
 </body>
@@ -320,7 +320,7 @@ export async function sendWeeklyReport(user, weekStats) {
     <p>${weekStats.nextWeekPlan || 'Continue building momentum on your goal track!'}</p>
     
     <p style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL}/overview" class="cta-button">View Full Analytics</a>
+      <a href="https://skill-twin-nu.vercel.app/overview" class="cta-button">View Full Analytics</a>
     </p>
   </div>
 </body>
@@ -385,7 +385,7 @@ export async function sendEncouragementEmail(user, pattern, geminiService) {
     <p>How about just 15 minutes today? Small wins build momentum.</p>
     
     <p style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL}/overview" class="cta-button">Get Back on Track</a>
+      <a href="https://skill-twin-nu.vercel.app/overview" class="cta-button">Get Back on Track</a>
     </p>
   </div>
 </body>
@@ -449,7 +449,7 @@ export async function sendInterviewPrepReminder(user, daysLeft) {
     <p>Focus on your strengths while addressing weak areas. You've got this!</p>
     
     <p style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL}/simulations" class="cta-button">Start Mock Interview</a>
+      <a href="https://skill-twin-nu.vercel.app/simulations" class="cta-button">Start Mock Interview</a>
     </p>
   </div>
 </body>

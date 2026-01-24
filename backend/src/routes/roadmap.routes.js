@@ -1,12 +1,89 @@
 import express from 'express';
+import nodemailer from 'nodemailer';
 import Roadmap from '../models/Roadmap.model.js';
 import Skill from '../models/Skill.model.js';
 import Activity from '../models/Activity.model.js';
 import CourseEnrollment from '../models/CourseEnrollment.model.js';
 import Course from '../models/Course.model.js';
+import User from '../models/User.model.js';
 import geminiService from '../services/gemini.service.js';
 
 const router = express.Router();
+
+// Email transporter for task notifications
+const taskTransporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASSWORD
+  }
+});
+
+// Send task completion email notification
+async function sendTaskCompletionNotification(user, task, weekNumber, skillUpdate) {
+  try {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; text-align: center; border-radius: 12px 12px 0 0; }
+    .content { padding: 25px; background: white; }
+    .task-card { background: #e8f5e9; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #4caf50; }
+    .skill-boost { background: #fff3cd; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0; }
+    .boost-value { font-size: 36px; font-weight: bold; color: #4caf50; }
+    .cta-button { display: inline-block; background: #667eea; color: white !important; padding: 12px 30px; text-decoration: none; border-radius: 5px; }
+    .footer { text-align: center; padding: 20px; color: #999; font-size: 12px; background: #f8f9fa; border-radius: 0 0 12px 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 48px;">✅</div>
+    <h1>Task Completed!</h1>
+  </div>
+  
+  <div class="content">
+    <p>Hi <strong>${user.name}</strong>,</p>
+    <p>Great job completing your roadmap task!</p>
+    
+    <div class="task-card">
+      <h3 style="margin-top: 0;">📋 ${task.title}</h3>
+      <p><strong>Week:</strong> ${weekNumber}</p>
+      <p><strong>Duration:</strong> ${task.duration || 'N/A'}</p>
+      ${task.skillName ? `<p><strong>Skill:</strong> ${task.skillName}</p>` : ''}
+    </div>
+    
+    ${skillUpdate ? `
+    <div class="skill-boost">
+      <p style="margin: 0;">Your <strong>${skillUpdate.skillName}</strong> mastery increased by</p>
+      <div class="boost-value">+${skillUpdate.masteryBoost}%</div>
+      <p style="margin: 0; color: #666;">Keep completing tasks to level up!</p>
+    </div>
+    ` : ''}
+    
+    <div style="text-align: center; margin-top: 30px;">
+      <a href="https://skill-twin-nu.vercel.app/roadmap" class="cta-button">View Roadmap</a>
+    </div>
+  </div>
+  
+  <div class="footer">
+    <p>© ${new Date().getFullYear()} SkillTwin. All rights reserved.</p>
+  </div>
+</body>
+</html>`;
+
+    await taskTransporter.sendMail({
+      from: `"SkillTwin" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: `✅ Task Completed: ${task.title.substring(0, 40)}...`,
+      html
+    });
+    console.log(`✅ Task completion email sent to ${user.email}`);
+  } catch (error) {
+    console.error('Error sending task completion email:', error.message);
+  }
+}
 
 // Get roadmap for user
 router.get('/:userId', async (req, res) => {
@@ -149,6 +226,17 @@ router.post('/complete-task/:userId/:weekNumber/:taskId', async (req, res) => {
         console.error('Error syncing course progress:', syncError);
         // Don't fail the request if course sync fails
       }
+    }
+    
+    // Send task completion email notification
+    try {
+      const user = await User.findById(req.params.userId);
+      if (user && user.email) {
+        const skillUpdate = task.skillName ? { skillName: task.skillName, masteryBoost: 8 } : null;
+        sendTaskCompletionNotification(user, task, week.number, skillUpdate);
+      }
+    } catch (emailError) {
+      console.error('Error sending task completion email:', emailError);
     }
     
     res.json({ roadmap, completedTask: task });

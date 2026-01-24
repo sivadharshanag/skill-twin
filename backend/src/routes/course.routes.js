@@ -1,5 +1,6 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 import Course from '../models/Course.model.js';
 import CourseEnrollment from '../models/CourseEnrollment.model.js';
 import Roadmap from '../models/Roadmap.model.js';
@@ -14,6 +15,154 @@ import {
 import { learningTracks } from '../data/learningTracks.js';
 
 const router = express.Router();
+
+// Email transporter for course notifications
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASSWORD
+  }
+});
+
+// Send course enrollment email
+async function sendCourseEnrollmentNotification(user, course) {
+  try {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 12px 12px 0 0; }
+    .content { padding: 30px; background: white; }
+    .course-card { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea; }
+    .cta-button { display: inline-block; background: #667eea; color: white !important; padding: 12px 30px; text-decoration: none; border-radius: 5px; }
+    .footer { text-align: center; padding: 20px; color: #999; font-size: 12px; background: #f8f9fa; border-radius: 0 0 12px 12px; }
+    .modules { margin: 15px 0; padding-left: 20px; }
+    .modules li { margin: 5px 0; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 48px;">📚</div>
+    <h1>Course Enrolled!</h1>
+  </div>
+  
+  <div class="content">
+    <p>Hi <strong>${user.name}</strong>,</p>
+    <p>You've successfully enrolled in a new course. Let's start learning!</p>
+    
+    <div class="course-card">
+      <h2 style="margin-top: 0; color: #667eea;">${course.title}</h2>
+      <p><strong>Duration:</strong> ${course.durationWeeks} weeks</p>
+      <p><strong>Difficulty:</strong> ${course.difficulty}</p>
+      <p><strong>Weekly Commitment:</strong> ${course.weeklyCommitment} hours</p>
+    </div>
+    
+    <h3>📋 What You'll Learn:</h3>
+    <ul class="modules">
+      ${course.modules?.slice(0, 5).map(m => `<li>${m.topic}</li>`).join('') || '<li>Comprehensive curriculum</li>'}
+      ${(course.modules?.length > 5) ? `<li>...and ${course.modules.length - 5} more modules</li>` : ''}
+    </ul>
+    
+    <div style="text-align: center; margin-top: 30px;">
+      <a href="https://skill-twin-nu.vercel.app/courses/${course.slug}" class="cta-button">Start Learning</a>
+    </div>
+    
+    <p style="margin-top: 20px; color: #666;"><strong>💡 Pro Tip:</strong> Complete course modules consistently for best skill retention!</p>
+  </div>
+  
+  <div class="footer">
+    <p>© ${new Date().getFullYear()} SkillTwin. All rights reserved.</p>
+  </div>
+</body>
+</html>`;
+
+    await transporter.sendMail({
+      from: `"SkillTwin" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: `📚 Enrolled: ${course.title}`,
+      html
+    });
+    console.log(`✅ Course enrollment email sent to ${user.email}`);
+  } catch (error) {
+    console.error('Error sending course enrollment email:', error.message);
+  }
+}
+
+// Send course completion email
+async function sendCourseCompletionNotification(user, course, skillsAdded) {
+  try {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 30px; text-align: center; border-radius: 12px 12px 0 0; }
+    .content { padding: 30px; background: white; }
+    .achievement { background: #fff3cd; padding: 20px; border-radius: 10px; text-align: center; margin: 20px 0; }
+    .skills-added { background: #e8f5e9; padding: 15px; border-radius: 8px; margin: 20px 0; }
+    .skill-tag { display: inline-block; background: #4caf50; color: white; padding: 5px 12px; border-radius: 15px; margin: 3px; font-size: 13px; }
+    .cta-button { display: inline-block; background: #f5576c; color: white !important; padding: 12px 30px; text-decoration: none; border-radius: 5px; }
+    .footer { text-align: center; padding: 20px; color: #999; font-size: 12px; background: #f8f9fa; border-radius: 0 0 12px 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 64px;">🎓</div>
+    <h1>Congratulations!</h1>
+    <p>Course Completed</p>
+  </div>
+  
+  <div class="content">
+    <div class="achievement">
+      <h2 style="color: #f5576c;">${course.title}</h2>
+      <p>You've successfully completed this course!</p>
+    </div>
+    
+    <p>Hi <strong>${user.name}</strong>,</p>
+    <p>Amazing work! You've completed another milestone in your learning journey.</p>
+    
+    <div class="skills-added">
+      <h3 style="color: #4caf50; margin-top: 0;">🎯 Skills Added/Boosted:</h3>
+      <div>
+        ${skillsAdded.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+      </div>
+      <p style="margin-top: 15px; color: #666;"><em>These skills are now part of your Skill Twin and will boost your job readiness!</em></p>
+    </div>
+    
+    <h3>What's Next?</h3>
+    <ul>
+      <li>Check your updated skill profile</li>
+      <li>Explore job opportunities with improved readiness</li>
+      <li>Continue with your learning roadmap</li>
+    </ul>
+    
+    <div style="text-align: center; margin-top: 30px;">
+      <a href="https://skill-twin-nu.vercel.app/opportunities" class="cta-button">View Job Opportunities</a>
+    </div>
+  </div>
+  
+  <div class="footer">
+    <p>Keep up the amazing work!</p>
+    <p>© ${new Date().getFullYear()} SkillTwin. All rights reserved.</p>
+  </div>
+</body>
+</html>`;
+
+    await transporter.sendMail({
+      from: `"SkillTwin" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: `🎓 Course Completed: ${course.title}`,
+      html
+    });
+    console.log(`✅ Course completion email sent to ${user.email}`);
+  } catch (error) {
+    console.error('Error sending course completion email:', error.message);
+  }
+}
 
 /**
  * @route   GET /api/courses
@@ -422,6 +571,9 @@ router.post('/:slug/enroll', auth, async (req, res) => {
     course.enrolledCount += 1;
     await course.save();
     
+    // Send enrollment confirmation email
+    sendCourseEnrollmentNotification(user, course);
+    
     // Add course modules to user's roadmap (intelligent merging)
     if (roadmap && roadmap.weeks && roadmap.weeks.length > 0) {
       // Calculate user's weekly capacity from onboarding data
@@ -580,9 +732,15 @@ router.put('/enrollments/:enrollmentId/progress', auth, async (req, res) => {
     
     await enrollment.save();
     
-    // If just completed, add skills to user's skill profile
+    // If just completed, add skills to user's skill profile and send email
     if (enrollment.status === 'completed' && !wasCompleted) {
-      await addCourseSkillsToUser(req.user.userId, enrollment.courseId);
+      const skillsAdded = await addCourseSkillsToUser(req.user.userId, enrollment.courseId);
+      
+      // Get user for email
+      const user = await User.findById(req.user.userId);
+      if (user) {
+        sendCourseCompletionNotification(user, enrollment.courseId, skillsAdded || []);
+      }
     }
     
     res.json({
@@ -596,6 +754,7 @@ router.put('/enrollments/:enrollmentId/progress', auth, async (req, res) => {
 
 /**
  * Helper function to add course skills to user's skill profile
+ * Returns array of skill names that were added/boosted
  */
 async function addCourseSkillsToUser(userId, course) {
   try {
@@ -623,6 +782,7 @@ async function addCourseSkillsToUser(userId, course) {
     
     // Remove duplicates and clean up
     const uniqueSkills = [...new Set(skillsToAdd.map(s => s.toLowerCase().trim()))];
+    const addedSkills = []; // Track what was added for email
     
     console.log(`📚 Adding ${uniqueSkills.length} skills from completed course "${course.title}" to user ${userId}`);
     
@@ -659,6 +819,7 @@ async function addCourseSkillsToUser(userId, course) {
           }]
         });
         
+        addedSkills.push(`${skillName} (NEW)`);
         console.log(`✅ Added new skill: ${skillName}`);
       } else {
         // Update existing skill - boost scores
@@ -683,6 +844,7 @@ async function addCourseSkillsToUser(userId, course) {
         });
         
         await existingSkill.save();
+        addedSkills.push(`${skillName} (+15%)`);
         console.log(`🔥 Boosted existing skill: ${skillName}`);
       }
     }
@@ -704,9 +866,10 @@ async function addCourseSkillsToUser(userId, course) {
       }
     }
     
+    return addedSkills; // Return skills for email notification
   } catch (error) {
     console.error('Error adding course skills to user:', error);
-    // Don't throw - let the course completion succeed even if skill addition fails
+    return []; // Return empty array on error
   }
 }
 

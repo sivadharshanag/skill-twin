@@ -1,7 +1,17 @@
 import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import ResumeTemplate from '../models/ResumeTemplate.js';
 
 const router = express.Router();
+
+// Get directory path for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Path to resume folders (go up from routes -> src -> backend -> root)
+const RESUME_BASE_PATH = path.join(__dirname, '..', '..', '..', 'resume');
 
 /**
  * @route   GET /api/resume-templates
@@ -62,39 +72,57 @@ router.get('/', async (req, res) => {
 });
 
 /**
- * @route   GET /api/resume-templates/:id
- * @desc    Get a specific resume template by ID or redirect to Cloudinary URL
+ * @route   GET /api/resume-templates/serve/:type/:filename
+ * @desc    Serve a PDF file directly from the server
  * @access  Public
  */
-router.get('/:id', async (req, res) => {
+router.get('/serve/:type/:filename', async (req, res) => {
     try {
-        const { id } = req.params;
+        const { type, filename } = req.params;
         const { download } = req.query;
-
-        // Find template
-        const template = await ResumeTemplate.findById(id);
-
-        if (!template) {
-            return res.status(404).json({
+        
+        // Validate type
+        if (!['single', 'double'].includes(type)) {
+            return res.status(400).json({
                 success: false,
-                message: 'Template not found'
+                message: 'Invalid template type'
             });
         }
-
-        // Increment download count
-        if (download === 'true') {
-            template.downloads += 1;
-            await template.save();
+        
+        // Construct the file path
+        const folderName = type === 'single' ? 'SINGLE COL/SINGLE COL' : 'DOUBLE COL/DOUBLE COL';
+        const filePath = path.join(RESUME_BASE_PATH, folderName, filename);
+        
+        console.log('📁 Serving file from:', filePath);
+        
+        // Check if file exists
+        if (!fs.existsSync(filePath)) {
+            console.error('❌ File not found:', filePath);
+            return res.status(404).json({
+                success: false,
+                message: 'Template file not found'
+            });
         }
-
-        // Redirect to Cloudinary URL
-        res.redirect(template.cloudinaryUrl);
-
+        
+        // Set headers for PDF
+        res.setHeader('Content-Type', 'application/pdf');
+        
+        // If download is requested, set Content-Disposition to attachment
+        if (download === 'true') {
+            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        } else {
+            res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+        }
+        
+        // Stream the file
+        const fileStream = fs.createReadStream(filePath);
+        fileStream.pipe(res);
+        
     } catch (error) {
-        console.error('Error fetching resume template:', error);
+        console.error('Error serving file:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to fetch resume template',
+            message: 'Failed to serve file',
             error: error.message
         });
     }
@@ -130,6 +158,45 @@ router.post('/increment-download/:id', async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Failed to update download count',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   GET /api/resume-templates/:id
+ * @desc    Get a specific resume template by ID or redirect to Cloudinary URL
+ * @access  Public
+ */
+router.get('/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { download } = req.query;
+
+        // Find template
+        const template = await ResumeTemplate.findById(id);
+
+        if (!template) {
+            return res.status(404).json({
+                success: false,
+                message: 'Template not found'
+            });
+        }
+
+        // Increment download count
+        if (download === 'true') {
+            template.downloads += 1;
+            await template.save();
+        }
+
+        // Redirect to Cloudinary URL
+        res.redirect(template.cloudinaryUrl);
+
+    } catch (error) {
+        console.error('Error fetching resume template:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch resume template',
             error: error.message
         });
     }

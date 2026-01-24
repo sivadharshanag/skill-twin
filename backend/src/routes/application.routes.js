@@ -1,4 +1,5 @@
 import express from 'express';
+import nodemailer from 'nodemailer';
 import Application from '../models/Application.model.js';
 import Job from '../models/Job.model.js';
 import User from '../models/User.model.js';
@@ -8,6 +9,105 @@ import enhancedScoringService from '../services/enhancedScoring.service.js';
 import { validate, createApplicationSchema } from '../middleware/validation.js';
 
 const router = express.Router();
+
+// Email transporter for application notifications
+const appTransporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASSWORD
+  }
+});
+
+// Send application confirmation email to candidate
+async function sendApplicationConfirmationEmail(candidate, job, aiInsights) {
+  try {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 12px 12px 0 0; }
+    .content { padding: 30px; background: white; }
+    .job-card { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea; }
+    .score-box { background: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0; }
+    .score-value { font-size: 42px; font-weight: bold; color: #4caf50; }
+    .insight-list { padding-left: 20px; }
+    .insight-list li { margin: 8px 0; }
+    .cta-button { display: inline-block; background: #667eea; color: white !important; padding: 12px 30px; text-decoration: none; border-radius: 5px; }
+    .footer { text-align: center; padding: 20px; color: #999; font-size: 12px; background: #f8f9fa; border-radius: 0 0 12px 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 48px;">✉️</div>
+    <h1>Application Submitted!</h1>
+  </div>
+  
+  <div class="content">
+    <p>Hi <strong>${candidate.name}</strong>,</p>
+    <p>Your application has been successfully submitted. Here's a summary:</p>
+    
+    <div class="job-card">
+      <h2 style="margin-top: 0; color: #667eea;">${job.title}</h2>
+      <p><strong>Company:</strong> ${job.company?.name || 'Company'}</p>
+      <p><strong>Location:</strong> ${job.location || 'Remote'}</p>
+    </div>
+    
+    ${aiInsights?.overallScore ? `
+    <div class="score-box">
+      <p style="margin: 0; color: #666;">Your AI Readiness Score</p>
+      <div class="score-value">${aiInsights.overallScore}%</div>
+      <p style="margin: 5px 0 0; color: #666; font-size: 14px;">Based on your skills and the job requirements</p>
+    </div>
+    ` : ''}
+    
+    ${aiInsights?.strengths?.length ? `
+    <h3>💪 Your Strengths:</h3>
+    <ul class="insight-list">
+      ${aiInsights.strengths.slice(0, 3).map(s => `<li>${s}</li>`).join('')}
+    </ul>
+    ` : ''}
+    
+    ${aiInsights?.gaps?.length ? `
+    <h3>📈 Areas to Improve:</h3>
+    <ul class="insight-list">
+      ${aiInsights.gaps.slice(0, 3).map(g => `<li>${g}</li>`).join('')}
+    </ul>
+    <p style="color: #666;"><em>Tip: Check out courses on SkillTwin to improve these skills!</em></p>
+    ` : ''}
+    
+    <h3>What's Next?</h3>
+    <ul>
+      <li>The recruiter will review your application</li>
+      <li>You'll receive email updates on your status</li>
+      <li>Track your applications in the Opportunities page</li>
+    </ul>
+    
+    <div style="text-align: center; margin-top: 30px;">
+      <a href="https://skill-twin-nu.vercel.app/opportunities" class="cta-button">View My Applications</a>
+    </div>
+  </div>
+  
+  <div class="footer">
+    <p>Good luck with your application!</p>
+    <p>© ${new Date().getFullYear()} SkillTwin. All rights reserved.</p>
+  </div>
+</body>
+</html>`;
+
+    await appTransporter.sendMail({
+      from: `"SkillTwin" <${process.env.EMAIL_USER}>`,
+      to: candidate.email,
+      subject: `✅ Application Submitted: ${job.title} at ${job.company?.name || 'Company'}`,
+      html
+    });
+    console.log(`✅ Application confirmation email sent to ${candidate.email}`);
+  } catch (error) {
+    console.error('Error sending application confirmation email:', error.message);
+  }
+}
 
 // Apply for a job (student)
 router.post('/apply', async (req, res) => {
@@ -168,6 +268,11 @@ router.post('/apply', async (req, res) => {
     } catch (emailError) {
       console.error('Email notification error:', emailError);
       // Don't fail the application if email fails
+    }
+
+    // Send confirmation email to candidate
+    if (candidate && candidate.email) {
+      sendApplicationConfirmationEmail(candidate, job, aiInsights);
     }
 
     console.log('🎉 Application process completed successfully');

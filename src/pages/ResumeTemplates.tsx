@@ -41,6 +41,8 @@ export default function ResumeTemplates() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
+  
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
   useEffect(() => {
     fetchTemplates();
@@ -49,7 +51,6 @@ export default function ResumeTemplates() {
   const fetchTemplates = async () => {
     try {
       setLoading(true);
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
       const response = await fetch(`${API_URL}/resume-templates`);
 
       if (!response.ok) {
@@ -70,31 +71,54 @@ export default function ResumeTemplates() {
     }
   };
 
-  const handleDownload = (cloudinaryUrl: string, filename: string) => {
-    try {
-      // Add Cloudinary's fl_attachment flag to force download
-      const downloadUrl = cloudinaryUrl.includes('/upload/')
-        ? cloudinaryUrl.replace('/upload/', `/upload/fl_attachment:${filename}/`)
-        : cloudinaryUrl;
+  const getFileServeUrl = (template: ResumeTemplate, download: boolean = false) => {
+    // Use static files from public folder (works on both local and production)
+    const filename = template.originalName;
+    const type = template.type;
+    // Files are served from /resumes/single/ or /resumes/double/
+    const baseUrl = `/resumes/${type}/${encodeURIComponent(filename)}`;
+    return baseUrl;
+  };
 
+  const handleDownload = async (template: ResumeTemplate) => {
+    try {
+      const downloadUrl = getFileServeUrl(template);
+      
+      // Fetch the file and create a blob for proper download
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error('Failed to fetch file');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      
       // Create temporary link and trigger download
       const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = filename;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      link.href = url;
+      link.download = template.originalName.endsWith('.pdf') ? template.originalName : `${template.originalName}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      
+      // Clean up the blob URL
+      window.URL.revokeObjectURL(url);
+      
+      // Increment download count
+      try {
+        await fetch(`${API_URL}/resume-templates/increment-download/${template._id}`, {
+          method: 'POST'
+        });
+      } catch (err) {
+        console.warn('Failed to increment download count:', err);
+      }
     } catch (error) {
       console.error('Download error:', error);
-      alert('Failed to download the resume template. Please try again.');
     }
   };
 
-  const handleView = (cloudinaryUrl: string) => {
-    // Cloudinary URLs can be opened directly - they have proper CORS headers for viewing
-    window.open(cloudinaryUrl, '_blank', 'noopener,noreferrer');
+  const handleView = (template: ResumeTemplate) => {
+    // Open the PDF directly in a new tab for viewing
+    const viewUrl = getFileServeUrl(template, false);
+    window.open(viewUrl, '_blank', 'noopener,noreferrer');
   };
 
   const formatFileSize = (bytes: number) => {
@@ -315,7 +339,7 @@ export default function ResumeTemplates() {
                 {/* Footer */}
                 <div className="p-4 pt-0 space-y-2">
                   <Button
-                    onClick={() => handleView(template.cloudinaryUrl)}
+                    onClick={() => handleView(template)}
                     variant="outline"
                     className="w-full gap-2"
                   >
@@ -323,7 +347,7 @@ export default function ResumeTemplates() {
                     Preview
                   </Button>
                   <Button
-                    onClick={() => handleDownload(template.cloudinaryUrl, template.originalName)}
+                    onClick={() => handleDownload(template)}
                     className="w-full gap-2"
                   >
                     <Download className="w-4 h-4" />

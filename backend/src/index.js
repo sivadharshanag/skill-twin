@@ -35,6 +35,7 @@ import resumeTemplatesRoutes from './routes/resumeTemplates.routes.js';
 import regulationRoutes from './routes/regulation.routes.js';
 import recruiterInterviewRoutes from './routes/recruiterInterview.routes.js';
 import talentPoolRoutes from './routes/talentPool.routes.js';
+import emailRoutes from './routes/email.routes.js';
 import { startAllEmailJobs } from './jobs/emailScheduler.js';
 import { startSkillDecayJob } from './jobs/skillDecay.js';
 
@@ -143,6 +144,7 @@ app.use('/api/resume-templates', resumeTemplatesRoutes);
 app.use('/api/regulation', regulationRoutes);
 app.use('/api/recruiter-interviews', recruiterInterviewRoutes);
 app.use('/api/talent-pool', talentPoolRoutes);
+app.use('/api/email', emailRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

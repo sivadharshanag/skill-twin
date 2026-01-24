@@ -156,7 +156,7 @@ export async function sendApplicationReceivedEmail(application, candidate, job, 
       </ul>
       
       <div style="text-align: center; margin-top: 30px;">
-        <a href="${process.env.FRONTEND_URL || 'http://localhost:8081'}/opportunities" class="cta-button">
+        <a href="https://skill-twin-nu.vercel.app/opportunities" class="cta-button">
           View Your Applications
         </a>
       </div>
@@ -195,7 +195,7 @@ export async function sendApplicationReceivedEmail(application, candidate, job, 
 function getStatusEmailContent(status, candidateName, job, application, recruiter) {
   const jobTitle = job?.title || 'the position';
   const companyName = recruiter?.company || job?.company?.name || 'the company';
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
+  const frontendUrl = process.env.FRONTEND_URL || 'https://skill-twin-nu.vercel.app';
   
   const templates = {
     pending: {
