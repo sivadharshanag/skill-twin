@@ -543,13 +543,17 @@ const Roadmap = () => {
                               </span>
                               
                               {/* Direct Practice Link */}
-                              {!task.completed && task.skill !== 'All Skills' && task.skill !== 'Assessment' && task.skill !== 'Varies' && task.skill !== 'Full Stack' && (
+                              {!task.completed && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleStartPractice(task.skill, task.id, week.number);
+                                    // Use the task's skill or default to a general practice
+                                    const practiceSkill = ['All Skills', 'Assessment', 'Varies', 'Full Stack', 'General'].includes(task.skill) 
+                                      ? (weakestSkill?.name || 'DSA') 
+                                      : task.skill;
+                                    handleStartPractice(practiceSkill, task.id, week.number);
                                   }}
                                   className="h-7 text-xs text-primary hover:text-primary hover:bg-primary/10"
                                 >
