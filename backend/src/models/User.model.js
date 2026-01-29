@@ -284,6 +284,15 @@ const userSchema = new mongoose.Schema({
     lastUpdated: Date
   },
 
+  // Cognitive Score (for admin analytics)
+  cognitiveScore: {
+    planningMaturity: { type: Number, default: 50, min: 0, max: 100 },
+    executionDiscipline: { type: Number, default: 50, min: 0, max: 100 },
+    problemSolvingStability: { type: Number, default: 50, min: 0, max: 100 },
+    overallScore: { type: Number, default: 50, min: 0, max: 100 },
+    lastUpdated: { type: Date, default: Date.now }
+  },
+
   // Overall metrics
   readinessScore: {
     type: Number,
@@ -304,6 +313,9 @@ const userSchema = new mongoose.Schema({
     current: { type: Number, default: 0 },
     longest: { type: Number, default: 0 },
     lastActivityDate: { type: Date }
+  },
+  lastLoginAt: {
+    type: Date
   },
   createdAt: {
     type: Date,
