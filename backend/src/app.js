@@ -34,6 +34,7 @@ import resumeTemplatesRoutes from './routes/resumeTemplates.routes.js';
 import regulationRoutes from './routes/regulation.routes.js';
 import recruiterInterviewRoutes from './routes/recruiterInterview.routes.js';
 import talentPoolRoutes from './routes/talentPool.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 
 dotenv.config();
 
@@ -118,6 +119,7 @@ export default function createApp() {
   app.use('/api/regulation', regulationRoutes);
   app.use('/api/recruiter-interviews', recruiterInterviewRoutes);
   app.use('/api/talent-pool', talentPoolRoutes);
+  app.use('/api/admin', adminRoutes);
 
   // Health check
   app.get('/api/health', (req, res) => {

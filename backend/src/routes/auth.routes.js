@@ -107,6 +107,11 @@ router.post('/login', validate(loginSchema), async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
+    // Update last login timestamp
+    await User.findByIdAndUpdate(user._id, {
+      lastLoginAt: new Date()
+    });
+
     // Generate JWT token
     const token = jwt.sign(
       {

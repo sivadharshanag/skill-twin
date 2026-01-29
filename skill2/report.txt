@@ -1,0 +1,1086 @@
+================================================================================
+                        SKILLFORGE AI - PROJECT ANALYSIS REPORT
+================================================================================
+Generated: 2026-01-27
+Project: SkillForge AI - AI-Powered Edu-Tech and Career Growth Platform
+Version: 1.0.0
+License: MIT
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+SkillForge AI is a comprehensive MERN stack (MongoDB, Express.js, React, Node.js) 
+educational technology platform that combines AI-powered learning, career development 
+tools, and personalized study planning. The platform enables students to learn 
+role-based skills through structured roadmaps, practice with AI tutors, and prepare 
+for job placements with career analysis tools.
+
+KEY HIGHLIGHTS:
+- Full-stack MERN application with modern architecture
+- AI-powered learning assistants (Teacher, Tutor, Mentor, Interviewer)
+- Multi-language support (English, Tamil, Hindi)
+- Role-based learning roadmaps with adaptive difficulty
+- Career readiness tools (LeetCode, GitHub, Resume analysis)
+- Admin panel for content management
+- Separate DSA (Data Structures & Algorithms) visualizer component
+
+================================================================================
+2. TECHNOLOGY STACK
+================================================================================
+
+BACKEND:
+--------
+- Runtime: Node.js
+- Framework: Express.js
+- Database: MongoDB with Mongoose ODM
+- Authentication: JWT + Passport.js (Google/GitHub OAuth)
+- Email Service: Nodemailer
+- Scheduling: node-cron
+- File Upload: Multer
+- Security: Helmet, bcryptjs, CORS, express-rate-limit
+- Monitoring: Sentry, Datadog (dd-trace), optional
+- PDF Processing: pdf-parse
+- OCR: tesseract.js
+- YouTube: youtube-transcript, googleapis
+
+FRONTEND:
+---------
+- Library: React 18
+- Routing: React Router 6
+- State Management: Zustand
+- Styling: Tailwind CSS
+- Animations: Framer Motion
+- Charts: Chart.js, Recharts
+- Video Player: react-player
+- Markdown: react-markdown with syntax highlighting
+- UI Components: Headless UI, Heroicons
+- Monitoring: Sentry, Datadog RUM, LogRocket (optional)
+
+DSA VISUALIZER:
+---------------
+- Framework: Next.js 15 (TypeScript)
+- UI: Radix UI components
+- Styling: Tailwind CSS
+- Animations: Framer Motion
+- Diagrams: ReactFlow
+- Documentation: MDX
+
+================================================================================
+3. PROJECT STRUCTURE
+================================================================================
+
+skillforge-ai/
+├── backend/                    # Node.js/Express backend
+│   ├── config/                 # Database & Passport configuration
+│   ├── middleware/             # Auth, validation, error handling
+│   ├── models/                 # Mongoose schemas (18 models)
+│   ├── routes/                 # API endpoints (15 route files)
+│   ├── services/               # Business logic (AI, Email, Scheduler, YouTube)
+│   ├── seed/                   # Database seeding scripts
+│   ├── scripts/                # Utility scripts
+│   ├── uploads/                # User uploaded files
+│   └── server.js               # Application entry point
+│
+├── frontend/                   # React frontend
+│   ├── public/                 # Static assets
+│   ├── src/
+│   │   ├── components/         # Reusable components
+│   │   ├── layouts/            # Layout components (Main, Auth, Admin)
+│   │   ├── pages/              # Page components (37 pages)
+│   │   ├── services/           # API client (Axios)
+│   │   ├── store/              # Zustand state management
+│   │   ├── App.js              # Main app with routing
+│   │   └── index.css           # Global styles
+│   └── package.json
+│
+├── dsa/                        # DSA Visualizer (separate app)
+│   └── dsa-visualizer/         # Next.js TypeScript app
+│       ├── app/                # Next.js app router pages
+│       ├── components/         # React components (97 components)
+│       ├── content/            # MDX content files
+│       ├── hooks/              # Custom React hooks
+│       └── lib/                # Utility libraries
+│
+├── .env.example                # Environment variables template
+├── ENVIRONMENT.md              # Detailed environment setup guide
+├── README.md                   # Project documentation
+└── package.json                # Root package with scripts
+
+================================================================================
+4. DATABASE MODELS (18 MODELS)
+================================================================================
+
+CORE MODELS:
+------------
+1. User
+   - Authentication (local, Google, GitHub OAuth)
+   - Profile & preferences (target role, skill level, study time)
+   - Roadmap enrollments (max 3 active)
+   - Language learning progress
+   - Study time tracking with sessions
+   - Career data (LeetCode, GitHub, resume)
+   - Job outcomes tracking
+   - Skill badges
+   - Role: student/admin
+
+2. Role
+   - Career roles (e.g., Full Stack Developer, Data Scientist)
+   - Category, description, icon
+   - Aliases for typo correction
+   - Keywords, salary range, demand level
+   - Related roles
+
+3. Roadmap
+   - Role-based learning paths
+   - Skill level (beginner, intermediate, advanced)
+   - Ordered topics array
+   - Test configuration (passing %, questions, time)
+   - Prerequisites, tags
+   - Statistics (enrollments, completions, ratings)
+   - Reviews
+   - Published status
+
+4. Topic
+   - Learning content within roadmaps
+   - Multi-language video links (English, Tamil, Hindi)
+   - Documentation (markdown content, file uploads)
+   - Estimated duration
+   - Learning objectives, key concepts
+   - Difficulty level
+   - Related topics
+   - AI cache (summary, transcript)
+   - Statistics (views, completions, avg time, test scores)
+
+5. ProgrammingLanguage
+   - Separate from roadmaps (Learn Languages section)
+   - Topics organized by levels (beginner, intermediate, advanced)
+   - Logo, color, icon
+   - Use cases, related languages
+   - Statistics
+
+6. LanguageTopic
+   - Topics for programming languages
+   - Multi-language videos
+   - Documentation
+   - Code examples
+   - Practice exercises
+
+LEARNING & PROGRESS:
+--------------------
+7. DailyStudyPlan
+   - AI-generated daily schedules
+   - Topics to study
+   - Time allocation
+   - Completion tracking
+
+8. TestAttempt
+   - User test submissions
+   - Questions & answers
+   - AI evaluation results
+   - Score, feedback
+   - Time taken
+
+9. TimeTrackingSession
+   - Active study sessions
+   - Topic/roadmap tracking
+   - Start/end times
+   - Pause/resume functionality
+
+AI & INTERACTION:
+-----------------
+10. AIChatSession
+    - Conversation history
+    - Types: teacher, tutor, mentor, interviewer, helper
+    - Messages with roles
+    - Context data
+    - Token usage tracking
+
+11. CareerAnalysis
+    - LeetCode profile analysis
+    - GitHub profile analysis
+    - Resume ATS scoring
+    - AI insights & recommendations
+    - Scores & metrics
+
+ADMIN & COMMUNITY:
+------------------
+12. AuditLog
+    - Admin action tracking
+    - Entity type, action, metadata
+
+13. Cohort
+    - Student groups
+    - Enrollment tracking
+
+14. MentorProfile
+    - Mentor information
+    - Expertise areas
+
+15. PeerReview
+    - Student project reviews
+
+16. ProjectSubmission
+    - Student project uploads
+
+17. SkillBadge
+    - Achievement badges
+    - Criteria & rewards
+
+================================================================================
+5. API ENDPOINTS (200+ ROUTES)
+================================================================================
+
+AUTHENTICATION (/api/v1/auth):
+-------------------------------
+- POST /register                 # Register new user
+- POST /login                    # Email/password login
+- GET /google                    # Google OAuth
+- GET /google/callback           # Google OAuth callback
+- GET /github                    # GitHub OAuth
+- GET /github/callback           # GitHub OAuth callback
+- POST /forgot-password          # Request password reset
+- POST /reset-password           # Reset password with token
+- GET /me                        # Get current user
+
+USER MANAGEMENT (/api/v1/users):
+---------------------------------
+- GET /me                        # Get user profile
+- PUT /me                        # Update profile
+- POST /onboarding               # Complete onboarding
+- PUT /preferences               # Update preferences
+- GET /progress                  # Get learning progress
+- GET /activity                  # Get activity heatmap data
+- POST /track-time               # Track study session
+
+ROADMAPS (/api/v1/roadmaps):
+-----------------------------
+- GET /                          # Get all published roadmaps
+- GET /:id                       # Get roadmap details
+- POST /:id/enroll               # Enroll in roadmap
+- DELETE /:id/unenroll           # Unenroll from roadmap
+- PUT /:id/progress              # Update progress
+- GET /my-roadmaps               # Get user's enrolled roadmaps
+
+TOPICS (/api/v1/topics):
+------------------------
+- GET /:id                       # Get topic details
+- POST /:id/complete             # Mark topic as complete
+- POST /:id/start-session        # Start study session
+- POST /:id/end-session          # End study session
+- GET /:id/test                  # Get test questions
+- POST /:id/submit-test          # Submit test answers
+
+PROGRAMMING LANGUAGES (/api/v1/languages):
+------------------------------------------
+- GET /                          # Get all languages
+- GET /:id                       # Get language details
+- POST /:id/start                # Start learning language
+- POST /:id/topics/:topicId/complete  # Complete language topic
+
+ROLES (/api/v1/roles):
+----------------------
+- GET /                          # Get all roles
+- GET /:id                       # Get role details
+- GET /search                    # Search roles with typo correction
+
+AI FEATURES (/api/v1/ai):
+-------------------------
+Teacher:
+- POST /teacher/explain          # Ask AI to explain topic
+
+Tutor:
+- POST /tutor/generate-test      # Generate test from video
+- POST /tutor/evaluate           # Evaluate test answers
+- POST /tutor/socratic           # Socratic feedback
+- POST /tutor/code-critique      # Code review
+
+Mentor:
+- POST /mentor/chat              # Chat with AI mentor
+
+Interviewer:
+- POST /interviewer/start        # Start mock interview
+- POST /interviewer/answer       # Submit interview answer
+- POST /interviewer/end          # End interview session
+
+Helper:
+- POST /helper/analyze           # Analyze uploaded PDF/image
+- POST /helper/chat              # Chat about uploaded content
+
+CAREER TOOLS (/api/v1/career):
+------------------------------
+- POST /leetcode/analyze         # Analyze LeetCode profile
+- GET /leetcode/latest           # Get latest LeetCode analysis
+- POST /github/analyze           # Analyze GitHub profile
+- GET /github/latest             # Get latest GitHub analysis
+- POST /resume/analyze           # Analyze resume (ATS scoring)
+- POST /resume/reanalyze         # Re-analyze existing resume
+- GET /resume/latest             # Get latest resume analysis
+- GET /readiness-score           # Get overall career readiness
+
+STUDY PLAN (/api/v1/study-plan):
+---------------------------------
+- GET /today                     # Get today's study plan
+- GET /week                      # Get week's study plan
+- POST /generate                 # Generate new study plan
+- PUT /:id/complete              # Mark plan item complete
+
+TESTS (/api/v1/tests):
+----------------------
+- POST /generate                 # Generate test questions
+- POST /submit                   # Submit test attempt
+- GET /history                   # Get test history
+- GET /:id                       # Get test attempt details
+
+ADMIN PANEL (/api/v1/admin):
+-----------------------------
+Dashboard:
+- GET /dashboard                 # Admin statistics
+
+Roles:
+- GET /roles                     # Get all roles
+- POST /roles                    # Create role
+- PUT /roles/:id                 # Update role
+- DELETE /roles/:id              # Delete role
+
+Roadmaps:
+- GET /roadmaps                  # Get all roadmaps
+- POST /roadmaps                 # Create roadmap
+- PUT /roadmaps/:id              # Update roadmap
+- DELETE /roadmaps/:id           # Delete roadmap
+- PUT /roadmaps/:id/publish      # Publish/unpublish
+- PUT /roadmaps/:id/topics/reorder  # Reorder topics
+- POST /roadmaps/:id/generate-topics  # AI generate topics
+
+Topics:
+- GET /topics                    # Get all topics
+- POST /topics                   # Create topic
+- PUT /topics/:id                # Update topic
+- DELETE /topics/:id             # Delete topic
+- POST /topics/upload-doc        # Upload documentation
+- PUT /topics/:roadmapId/reorder # Reorder topics
+
+Languages:
+- GET /languages                 # Get all languages
+- POST /languages                # Create language
+- PUT /languages/:id             # Update language
+- DELETE /languages/:id          # Delete language
+- POST /languages/:id/logo       # Upload logo
+- POST /languages/:id/topics     # Create language topic
+- PUT /languages/:id/topics/reorder  # Reorder topics
+
+Users:
+- GET /users                     # Get all users
+- GET /users/:id                 # Get user details
+- PUT /users/:id                 # Update user
+- DELETE /users/:id              # Delete user
+
+Assessments, Badges, Cohorts, Mentors, Outcomes:
+- Full CRUD operations for each
+
+Monitoring:
+- GET /monitoring                # System health metrics
+
+Audit Logs:
+- GET /audit-logs                # Get admin action logs
+
+SCHEDULER (/api/v1/scheduler):
+------------------------------
+- POST /trigger-reminders        # Manually trigger email reminders
+- POST /trigger-reports          # Manually trigger weekly reports
+
+ASSESSMENTS, COHORTS, MENTORS:
+-------------------------------
+- Standard CRUD operations for each module
+
+================================================================================
+6. CORE FEATURES & FUNCTIONALITY
+================================================================================
+
+6.1 AUTHENTICATION & AUTHORIZATION
+-----------------------------------
+- Email/password registration with bcrypt hashing
+- JWT token-based authentication (7-day expiry)
+- OAuth integration (Google, GitHub)
+- Password reset via email
+- Role-based access control (student/admin)
+- Protected routes with middleware
+- Session management
+
+6.2 ROLE-BASED LEARNING
+------------------------
+- Career role selection with smart typo correction
+- Role-specific roadmaps for different skill levels
+- Maximum 3 active roadmap enrollments per user
+- Progress tracking with percentage completion
+- Topic completion with time tracking
+- Visual progress indicators
+- Adaptive difficulty based on user skill level
+
+6.3 MULTI-LANGUAGE VIDEO LEARNING
+----------------------------------
+- YouTube video integration for each topic
+- Support for 3 languages: English, Tamil, Hindi
+- Automatic video ID extraction
+- Video transcript fetching for AI test generation
+- Fallback to English if preferred language unavailable
+- Video duration tracking
+
+6.4 DOCUMENTATION & CONTENT
+----------------------------
+- Markdown documentation for each topic
+- Syntax highlighting for code blocks
+- File upload support for documentation
+- Source URL tracking
+- Admin content management interface
+- Rich text editing capabilities
+
+6.5 AI-POWERED FEATURES
+------------------------
+AI Teacher:
+- Explain concepts using topic documentation
+- Context-aware responses
+- Multi-language support
+- Session-based conversations
+
+AI Tutor:
+- Generate test questions from video transcripts
+- Automatic answer evaluation
+- Socratic method feedback
+- Code critique and improvement suggestions
+- Adaptive difficulty
+
+AI Mentor:
+- Career guidance and advice
+- Doubt clearing chat
+- Personalized recommendations
+- Context-aware mentoring
+- Topic-specific or general guidance
+
+AI Interviewer:
+- Mock interview sessions
+- Role-specific questions
+- Answer evaluation with feedback
+- Interview performance scoring
+- Follow-up questions
+
+AI Helper:
+- Upload and analyze PDFs/images
+- OCR for image text extraction
+- Document-based Q&A
+- Learning from uploaded materials
+
+AI Service Architecture:
+- Multi-provider support (Gemini, Groq, Perplexity)
+- Automatic fallback between providers
+- API key rotation for rate limit management
+- Mock responses for development/demo
+- Token usage tracking
+- Error handling and retry logic
+
+6.6 TESTING & ASSESSMENT
+-------------------------
+- AI-generated test questions from video content
+- Configurable passing percentage per roadmap
+- Multiple choice and descriptive questions
+- Automatic grading with AI evaluation
+- Detailed feedback on answers
+- Test history and analytics
+- Retry functionality
+- Time tracking per test
+
+6.7 STUDY PLANNING & SCHEDULING
+--------------------------------
+- AI-generated daily study plans
+- Adaptive scheduling based on:
+  - User's available study time
+  - Current roadmap progress
+  - Topic difficulty
+  - Past performance
+- Weekly study plan overview
+- Email reminders via node-cron
+- Session time tracking
+- GitHub-style activity heatmap
+- Study streak tracking
+
+Cron Jobs:
+- Daily reminders: 8:00 AM
+- Weekly reports: Sunday 9:00 AM
+- Daily plan generation: 12:00 AM
+
+6.8 CAREER DEVELOPMENT TOOLS
+-----------------------------
+LeetCode Analysis:
+- Profile statistics fetching
+- Problem-solving metrics
+- Difficulty distribution
+- AI-powered recommendations
+- Role-specific gap analysis
+- Score calculation (0-100)
+
+GitHub Analysis:
+- Repository statistics
+- Contribution analysis
+- Language distribution
+- Project quality assessment
+- Collaboration metrics
+- Score calculation (0-100)
+
+Resume ATS Scoring:
+- PDF parsing and text extraction
+- Keyword matching for target role
+- Section analysis (contact, summary, experience, education, skills)
+- Formatting quality check
+- AI-powered improvement suggestions
+- Detailed mistake identification
+- Score calculation (0-100)
+
+Overall Readiness Score:
+- Weighted combination of all three scores
+- Default weights: LeetCode 33%, GitHub 34%, Resume 33%
+- Customizable weights per user
+- Trend tracking over time
+
+6.9 TIME TRACKING
+------------------
+- Active session monitoring
+- Topic-level time tracking
+- Roadmap-level aggregation
+- Daily/weekly/monthly statistics
+- Pause/resume functionality
+- Automatic session timeout
+- Activity heatmap visualization
+
+6.10 PROGRAMMING LANGUAGES (Separate Section)
+----------------------------------------------
+- Independent from roadmaps
+- Language-specific learning paths
+- Three difficulty levels per language
+- Logo and branding customization
+- Use cases and applications
+- Related languages suggestions
+- Progress tracking per language
+
+6.11 ADMIN PANEL
+-----------------
+Dashboard:
+- Total users, roadmaps, topics
+- Active enrollments
+- Recent user registrations
+- Popular roadmaps
+- System statistics
+
+Content Management:
+- Full CRUD for roles, roadmaps, topics, languages
+- Bulk operations
+- Content ordering/reordering
+- Publish/unpublish controls
+- File uploads (logos, documentation)
+- AI-powered topic generation
+
+User Management:
+- View all users
+- User details and progress
+- Role assignment
+- Account activation/deactivation
+- User analytics
+
+Analytics:
+- Enrollment trends
+- Completion rates
+- Popular content
+- User engagement metrics
+- Test performance statistics
+
+Monitoring:
+- System health metrics
+- API performance
+- Error tracking
+- Audit logs for admin actions
+
+6.12 ADDITIONAL FEATURES
+-------------------------
+- Skill badges and achievements
+- Job outcomes tracking
+- Cohort management
+- Mentor profiles
+- Peer reviews
+- Project submissions
+- Community features
+- Assessment management
+
+================================================================================
+7. FRONTEND PAGES (37+ PAGES)
+================================================================================
+
+AUTHENTICATION:
+- LoginPage
+- RegisterPage
+- ForgotPassword
+- ResetPassword
+- OAuthCallback
+
+MAIN APP:
+- Dashboard (overview, progress, recommendations)
+- OnboardingPage (initial setup)
+- RoadmapsPage (browse roadmaps)
+- RoadmapDetail (roadmap overview, topics)
+- TopicPage (video, documentation, test)
+- LanguagesPage (browse programming languages)
+- LanguageDetail (language topics)
+- StudyPlanPage (daily/weekly plans)
+- ProfilePage (user profile, statistics)
+- SettingsPage (preferences, account)
+- CareerPage (LeetCode, GitHub, Resume analysis)
+- AssessmentsPage
+- CommunityPage
+- OutcomesPage
+
+AI FEATURES:
+- AITeacher (concept explanations)
+- AITutor (practice quizzes)
+- AIMentor (career guidance)
+- AIInterviewer (mock interviews)
+- AIHelper (document analysis)
+
+ADMIN PANEL:
+- AdminDashboard
+- AdminRoles
+- AdminRoadmaps
+- AdminTopics
+- AdminLanguages
+- AdminUsers
+- AdminAssessments
+- AdminBadges
+- AdminCohorts
+- AdminMentors
+- AdminOutcomes
+- AdminMonitoring
+- AdminAuditLogs
+
+================================================================================
+8. STATE MANAGEMENT (ZUSTAND)
+================================================================================
+
+authStore:
+- User authentication state
+- Login/logout functions
+- Token management
+- User profile data
+- Onboarding status
+
+appStore:
+- Theme (dark/light mode)
+- Notifications
+- Loading states
+- Global UI state
+
+================================================================================
+9. SECURITY FEATURES
+================================================================================
+
+- JWT-based authentication with secure token storage
+- Password hashing with bcrypt (12 rounds)
+- Helmet security headers
+- CORS configuration with origin validation
+- Rate limiting (100 requests/15 min general, 20 requests/min AI)
+- Input validation with express-validator
+- XSS protection
+- SQL injection prevention (MongoDB parameterized queries)
+- File upload restrictions (size, type)
+- OAuth secure callback handling
+- Environment variable protection
+- Admin-only route protection
+- Session management
+
+================================================================================
+10. EMAIL SYSTEM
+================================================================================
+
+Email Service (Nodemailer):
+- SMTP configuration (Gmail, SendGrid)
+- HTML email templates
+- Fallback to console logging
+
+Email Types:
+- Welcome email on registration
+- Password reset with token
+- Daily study reminders
+- Weekly progress reports
+- Achievement notifications
+- Test completion notifications
+
+================================================================================
+11. DSA VISUALIZER (SEPARATE APP)
+================================================================================
+
+Technology:
+- Next.js 15 with TypeScript
+- Radix UI component library
+- ReactFlow for visualizations
+- MDX for documentation
+- Tailwind CSS styling
+
+Features:
+- Interactive data structure visualizations
+- Algorithm step-by-step execution
+- Code examples with syntax highlighting
+- Educational content in MDX format
+- Dark/light theme support
+- Responsive design
+
+Components (97 total):
+- Visualization components
+- Interactive controls
+- Code editors
+- Documentation viewers
+- Navigation menus
+
+Content Areas:
+- Arrays, Linked Lists, Stacks, Queues
+- Trees, Graphs, Hash Tables
+- Sorting algorithms
+- Searching algorithms
+- Dynamic programming
+
+================================================================================
+12. DEPLOYMENT & MONITORING
+================================================================================
+
+Monitoring Integration:
+- Sentry (error tracking)
+- Datadog (APM, RUM, tracing)
+- LogRocket (session replay)
+
+Environment Support:
+- Development
+- Production
+- Testing
+
+Process Management:
+- PM2 recommended for production
+- Graceful shutdown handling
+- Automatic restart on crashes
+
+Database:
+- MongoDB Atlas for production
+- Local MongoDB for development
+
+Static Assets:
+- Frontend build served by Express in production
+- Separate dev servers in development
+
+================================================================================
+13. ENVIRONMENT VARIABLES
+================================================================================
+
+REQUIRED:
+- MONGODB_URI (database connection)
+- JWT_SECRET (authentication)
+- CLIENT_URL (frontend URL)
+- PORT (server port, default 5000)
+
+OPTIONAL:
+- GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Google OAuth)
+- GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET (GitHub OAuth)
+- GITHUB_TOKEN (GitHub API rate limits)
+- EMAIL_USERNAME, EMAIL_PASSWORD (email service)
+- GEMINI_API_KEYS, GROQ_API_KEYS, PERPLEXITY_API_KEYS (AI providers)
+- SENTRY_DSN (error tracking)
+- DD_* variables (Datadog monitoring)
+- REACT_APP_* variables (frontend config)
+
+================================================================================
+14. DEVELOPMENT WORKFLOW
+================================================================================
+
+Installation:
+1. Clone repository
+2. Install dependencies: npm run install:all
+3. Configure .env files (backend and frontend)
+4. Seed database: npm run seed
+5. Run development: npm run dev
+
+Scripts:
+- npm run dev: Run both backend and frontend + DSA visualizer
+- npm run backend: Run backend only
+- npm run frontend: Run frontend only
+- npm run seed: Seed database with initial data
+- npm run build: Build frontend for production
+- npm test: Run tests
+
+Ports:
+- Backend: 5000
+- Frontend: 3000
+- DSA Visualizer: 3001
+
+================================================================================
+15. DATA FLOW & ARCHITECTURE
+================================================================================
+
+User Journey:
+1. Registration/Login → JWT token issued
+2. Onboarding → Select target role, skill level, preferences
+3. Browse Roadmaps → Enroll in role-specific roadmaps (max 3)
+4. Study Topics → Watch videos, read docs, take tests
+5. AI Assistance → Get help from AI Teacher/Tutor/Mentor
+6. Track Progress → View heatmap, study time, completion %
+7. Career Tools → Analyze LeetCode, GitHub, Resume
+8. Job Readiness → Get overall score and recommendations
+
+Admin Journey:
+1. Admin Login → Access admin panel
+2. Manage Content → Create/edit roles, roadmaps, topics
+3. User Management → View users, analytics
+4. Monitoring → Check system health, audit logs
+
+API Request Flow:
+1. Client sends request with JWT token
+2. Middleware validates token and user role
+3. Route handler processes request
+4. Service layer handles business logic
+5. Database operations via Mongoose
+6. Response sent back to client
+
+AI Request Flow:
+1. User submits AI request (chat, test generation, etc.)
+2. Backend receives request with context
+3. AI Service selects provider (Gemini/Groq/Perplexity)
+4. API call made with retry logic
+5. Response parsed and formatted
+6. Saved to database (AIChatSession, TestAttempt, etc.)
+7. Response sent to frontend
+
+================================================================================
+16. KEY ALGORITHMS & LOGIC
+================================================================================
+
+Typo Correction (Role Search):
+- Levenshtein distance calculation
+- Fuzzy matching with aliases
+- Keyword-based suggestions
+
+Study Plan Generation:
+- User available time allocation
+- Topic difficulty weighting
+- Progress-based prioritization
+- Spaced repetition consideration
+
+Test Question Generation:
+- Video transcript analysis
+- Key concept extraction
+- Question type distribution
+- Difficulty balancing
+
+Career Readiness Scoring:
+- LeetCode: Problems solved, difficulty distribution, consistency
+- GitHub: Repos, contributions, languages, project quality
+- Resume: Keyword matching, section completeness, formatting
+- Weighted average calculation
+
+Progress Tracking:
+- Topic completion percentage
+- Time spent per topic
+- Test scores averaging
+- Roadmap overall progress
+
+================================================================================
+17. FILE UPLOAD HANDLING
+================================================================================
+
+Supported Uploads:
+- Resume PDFs (10MB max)
+- Documentation files (10MB max)
+- Language logos (5MB max, images only)
+- AI Helper files (15MB max, PDF/images)
+
+Storage:
+- Local filesystem in uploads/ directory
+- Organized by type (resumes, docs, logos, ai-helper)
+- Unique filenames with timestamps
+
+Processing:
+- PDF text extraction (pdf-parse)
+- Image OCR (tesseract.js)
+- File type validation
+- Size restrictions
+
+================================================================================
+18. ERROR HANDLING
+================================================================================
+
+Global Error Handler:
+- Catches all unhandled errors
+- Formats error responses
+- Logs to console/monitoring
+- Sends appropriate HTTP status codes
+
+Custom Error Classes:
+- ApiError for controlled errors
+- Validation errors
+- Authentication errors
+- Not found errors
+
+Error Monitoring:
+- Sentry integration for error tracking
+- Stack trace logging
+- User context attachment
+- Environment-based error details
+
+================================================================================
+19. PERFORMANCE OPTIMIZATIONS
+================================================================================
+
+Database:
+- Indexed fields for fast queries
+- Populate only required fields
+- Lean queries where possible
+- Connection pooling
+
+API:
+- Rate limiting to prevent abuse
+- Response caching where applicable
+- Pagination for large datasets
+- Selective field projection
+
+Frontend:
+- Code splitting with React Router
+- Lazy loading of components
+- Image optimization
+- Minification and bundling
+
+AI Requests:
+- Provider fallback for reliability
+- Response caching
+- Token usage optimization
+- Request queuing
+
+================================================================================
+20. TESTING STRATEGY
+================================================================================
+
+Backend:
+- Unit tests for services
+- Integration tests for routes
+- Database mocking
+- API endpoint testing
+
+Frontend:
+- Component testing with React Testing Library
+- User interaction testing
+- Routing tests
+- State management tests
+
+End-to-End:
+- User flow testing
+- Authentication flows
+- Payment flows (if applicable)
+- Admin operations
+
+================================================================================
+21. FUTURE ENHANCEMENTS & ROADMAP
+================================================================================
+
+Potential Features:
+- Mobile app (React Native)
+- Real-time collaboration
+- Video conferencing for mentoring
+- Gamification with points/leaderboards
+- Certificate generation
+- Payment integration for premium features
+- Advanced analytics dashboard
+- Machine learning for personalized recommendations
+- Integration with job boards
+- Company-specific roadmaps
+- Team/organization accounts
+
+Technical Improvements:
+- Microservices architecture
+- GraphQL API
+- Redis caching
+- WebSocket for real-time features
+- CDN for static assets
+- Kubernetes deployment
+- Automated testing pipeline
+- Performance monitoring
+- A/B testing framework
+
+================================================================================
+22. KNOWN LIMITATIONS & CONSIDERATIONS
+================================================================================
+
+- Maximum 3 active roadmap enrollments per user
+- AI features require API keys (or use mock responses)
+- Email service optional (logs to console if not configured)
+- GitHub API rate limits (60/hour without token, 5000 with token)
+- LeetCode API unofficial (may break with changes)
+- File uploads stored locally (consider cloud storage for production)
+- No real-time collaboration features
+- Limited mobile optimization
+- Single language UI (content is multi-language)
+
+================================================================================
+23. DEPENDENCIES SUMMARY
+================================================================================
+
+Backend (24 dependencies):
+- Core: express, mongoose, dotenv
+- Auth: jsonwebtoken, passport, bcryptjs
+- Security: helmet, cors, express-rate-limit
+- File handling: multer, pdf-parse, tesseract.js
+- Email: nodemailer
+- Scheduling: node-cron
+- AI/External: axios, googleapis, youtube-transcript
+- Monitoring: @sentry/node, dd-trace
+
+Frontend (33 dependencies):
+- Core: react, react-dom, react-router-dom
+- State: zustand
+- UI: @headlessui/react, @heroicons/react, tailwindcss
+- Charts: chart.js, recharts
+- Video: react-player
+- Markdown: react-markdown, react-syntax-highlighter
+- Forms: react-select
+- Notifications: react-hot-toast
+- Animations: framer-motion
+- Monitoring: @sentry/react, @datadog/browser-rum, logrocket
+
+DSA Visualizer (20+ dependencies):
+- Core: next, react, typescript
+- UI: @radix-ui components, lucide-react
+- Visualization: reactflow
+- Content: @mdx-js/loader, react-markdown
+- Styling: tailwindcss, class-variance-authority
+
+================================================================================
+24. CONCLUSION
+================================================================================
+
+SkillForge AI is a comprehensive, production-ready educational platform that 
+combines modern web technologies with AI-powered learning tools. The application 
+demonstrates best practices in:
+
+- Full-stack MERN development
+- RESTful API design
+- Authentication and authorization
+- Database modeling and relationships
+- AI integration with fallback mechanisms
+- Admin panel implementation
+- Real-time features with scheduling
+- Security and performance optimization
+- Monitoring and error tracking
+- Scalable architecture
+
+The codebase is well-structured, documented, and ready for deployment with 
+proper environment configuration. The modular design allows for easy extension 
+and maintenance.
+
+Total Lines of Code: ~50,000+ (estimated)
+Total Files: 200+ (excluding node_modules)
+Total Features: 100+ distinct features
+API Endpoints: 200+ routes
+Database Collections: 18 models
+
+================================================================================
+END OF REPORT
+================================================================================
