@@ -6,7 +6,7 @@ export interface UserProfile {
   _id: string;
   name: string;
   email: string;
-  role: 'student' | 'recruiter' | 'admin';
+  role: 'student' | 'recruiter';
   avatar: string;
   onboarding: {
     completed: boolean;
@@ -75,16 +75,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (response.ok) {
         const data = await response.json();
-        
-        // Check if this is the admin email
-        const isAdminEmail = data.user?.email?.toLowerCase() === 'sivadharshana1312@gmail.com';
-        
-        // Set admin role if it's the admin email
-        if (isAdminEmail) {
-          console.log('🔑 Admin role assigned via token verification for:', data.user.email);
-          data.user.role = 'admin';
-        }
-        
         setUser(data.user);
         setToken(authToken);
       } else {
@@ -128,15 +118,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (!response.ok) {
         throw new Error(data.error || 'Login failed');
-      }
-
-      // Check if this is the admin email
-      const isAdminEmail = email.toLowerCase() === 'sivadharshana1312@gmail.com';
-      
-      // Set admin role if it's the admin email
-      if (isAdminEmail) {
-        console.log('🔑 Admin login detected for:', email);
-        data.user.role = 'admin';
       }
 
       setUser(data.user);
@@ -183,15 +164,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         throw new Error(data.error || 'Registration failed');
       }
 
-      // Check if this is the admin email
-      const isAdminEmail = email.toLowerCase() === 'sivadharshana1312@gmail.com';
-      
-      // Set admin role if it's the admin email
-      if (isAdminEmail) {
-        console.log('🔑 Admin role assigned during signup for:', email);
-        data.user.role = 'admin';
-      }
-
       setUser(data.user);
       setToken(data.token);
       localStorage.setItem('skilltwin_token', data.token);
@@ -223,16 +195,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (response.ok) {
         const data = await response.json();
-        
-        // Check if this is the admin email
-        const isAdminEmail = data.user?.email?.toLowerCase() === 'sivadharshana1312@gmail.com';
-        
-        // Set admin role if it's the admin email
-        if (isAdminEmail) {
-          console.log('🔑 Admin role assigned via verifyToken for:', data.user.email);
-          data.user.role = 'admin';
-        }
-        
         setUser(data.user);
         return true;
       } else {
