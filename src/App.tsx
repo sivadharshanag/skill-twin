@@ -58,13 +58,23 @@ const JobManagement = lazy(() => import("./pages/recruiter/JobManagement"));
 const ApplicationsReview = lazy(() => import("./pages/recruiter/ApplicationsReview"));
 const RecruiterProfilePage = lazy(() => import("./pages/recruiter/RecruiterProfilePage"));
 
+// Admin Pages (lazy loaded)
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminUserManagement = lazy(() => import("./pages/admin/AdminUserManagement"));
+const AdminSystemMonitor = lazy(() => import("./pages/admin/AdminSystemMonitor"));
+const AdminDSAAnalytics = lazy(() => import("./pages/admin/AdminDSAAnalytics"));
+const AdminInterviewAnalytics = lazy(() => import("./pages/admin/AdminInterviewAnalytics"));
+const AdminPlacementAnalytics = lazy(() => import("./pages/admin/AdminPlacementAnalytics"));
+const AdminCognitiveAnalytics = lazy(() => import("./pages/admin/AdminCognitiveAnalytics"));
+const AdminAuditLogs = lazy(() => import("./pages/admin/AdminAuditLogs"));
+
 // Enhanced QueryClient with aggressive caching
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 2,
       staleTime: 5 * 60 * 1000, // 5 minutes
-      cacheTime: 10 * 60 * 1000, // 10 minutes
+      gcTime: 10 * 60 * 1000, // 10 minutes
       refetchOnWindowFocus: false,
     },
   },
@@ -109,6 +119,10 @@ const StudentRoute = ({ children }: { children: React.ReactNode }) => {
     return <Navigate to="/recruiter" replace />;
   }
 
+  if (user?.role === 'admin') {
+    return <Navigate to="/admin" replace />;
+  }
+
   // Redirect to onboarding if not completed (except for onboarding and profile pages)
   if (user?.role === 'student' && !user?.onboarding?.completed) {
     const allowedPaths = ['/onboarding', '/profile'];
@@ -143,6 +157,33 @@ const RecruiterRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+// Admin-only Route - redirect non-admins to their appropriate dashboard
+const AdminRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role !== 'admin') {
+    // Redirect to appropriate dashboard based on role
+    if (user?.role === 'recruiter') {
+      return <Navigate to="/recruiter" replace />;
+    }
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 // Public Route - redirect to appropriate dashboard if already logged in
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -157,6 +198,9 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 
   if (isAuthenticated) {
     // Redirect based on role
+    if (user?.role === 'admin') {
+      return <Navigate to="/admin" replace />;
+    }
     if (user?.role === 'recruiter') {
       return <Navigate to="/recruiter" replace />;
     }
@@ -214,6 +258,16 @@ const AppRoutes = () => (
       <Route path="/recruiter/jobs" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><JobManagement /></Suspense></RecruiterRoute>} />
       <Route path="/recruiter/applications" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><ApplicationsReview /></Suspense></RecruiterRoute>} />
       <Route path="/recruiter/profile" element={<RecruiterRoute><Suspense fallback={<PageLoader />}><RecruiterProfilePage /></Suspense></RecruiterRoute>} />
+
+      {/* Admin Routes */}
+      <Route path="/admin" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminDashboard /></Suspense></AdminRoute>} />
+      <Route path="/admin/users" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminUserManagement /></Suspense></AdminRoute>} />
+      <Route path="/admin/system" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminSystemMonitor /></Suspense></AdminRoute>} />
+      <Route path="/admin/dsa" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminDSAAnalytics /></Suspense></AdminRoute>} />
+      <Route path="/admin/interviews" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminInterviewAnalytics /></Suspense></AdminRoute>} />
+      <Route path="/admin/placements" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminPlacementAnalytics /></Suspense></AdminRoute>} />
+      <Route path="/admin/cognitive" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminCognitiveAnalytics /></Suspense></AdminRoute>} />
+      <Route path="/admin/audit" element={<AdminRoute><Suspense fallback={<PageLoader />}><AdminAuditLogs /></Suspense></AdminRoute>} />
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
